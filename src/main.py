@@ -1,12 +1,4 @@
-# import pdfplumber
-
-# with pdfplumber.open("teste.pdf") as pdf:
-#     for page in pdf.pages:
-#         page_text = page.extract_text()
-#         if page_text.split('\n')[0] == 'RESUMO':
-#             print(page_text)
-
-import pymupdf  # PyMuPDF
+import pymupdf
 import re
 import urllib.request
 import sys
