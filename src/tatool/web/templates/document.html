@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ doc.title if doc else 'Não encontrado' }}{% endblock %}
+{% block content %}
+{% if not doc %}
+  <p class="msg error" role="alert">Documento não encontrado. <a href="/">Voltar à busca</a></p>
+{% else %}
+<article class="doc">
+  <p><a href="/">← Voltar à busca</a></p>
+  <h1>{{ doc.title }}</h1>
+  <p class="meta">{% if doc.year %}{{ doc.year }} · {% endif %}{{ doc.source or '' }}{% if doc.n_pages %} · {{ doc.n_pages }} páginas{% endif %}</p>
+  <h2>Resumo</h2>
+  {% if doc.abstract %}<p>{{ doc.abstract }}</p>{% else %}<p class="msg">Resumo não disponível.</p>{% endif %}
+  {% if doc.keywords %}
+    <h2>Palavras-chave</h2>
+    <ul class="tags">{% for k in doc.keywords %}<li>{{ k }}</li>{% endfor %}</ul>
+  {% endif %}
+  <h2>PDF</h2>
+  {% if has_pdf %}
+    <p><a href="{{ doc.pdf_url }}" target="_blank" rel="noopener">Abrir em nova aba</a></p>
+    <object class="pdf" data="{{ doc.pdf_url }}" type="application/pdf" aria-label="PDF de {{ doc.title }}">
+      <p>Seu navegador não exibe PDFs aqui. <a href="{{ doc.pdf_url }}">Baixar o PDF</a>.</p>
+    </object>
+  {% else %}<p class="msg">PDF não disponível.</p>{% endif %}
+  <h2>Documentos semelhantes</h2>
+  {% if similar %}
+    <ul class="similar">{% for s in similar %}
+      <li><a href="/documento/{{ s.doc_id }}">{{ s.title }}</a>
+        <span class="meta">{% if s.year %}{{ s.year }} · {% endif %}{{ s.source }}</span></li>
+    {% endfor %}</ul>
+  {% else %}<p class="msg">Nenhum documento semelhante encontrado.</p>{% endif %}
+</article>
+{% endif %}
+{% endblock %}

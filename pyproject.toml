@@ -1,0 +1,39 @@
+[project]
+name = "tatool"
+version = "0.1.0"
+description = "TATool - TCC Aggregation Tool"
+requires-python = ">=3.11"
+dependencies = [
+  "pymupdf",
+  "sentence-transformers",
+  "qdrant-client",
+  "fastapi",
+  "uvicorn",
+  "jinja2",
+  "httpx",
+  "typer",
+  "pydantic-settings",
+  "python-multipart",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[project.scripts]
+tatool = "tatool.cli:app"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+tatool = ["web/templates/*", "web/static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

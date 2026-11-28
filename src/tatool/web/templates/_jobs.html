@@ -1,0 +1,15 @@
+{% if error %}<p class="msg error" role="alert">{{ error }}</p>{% endif %}
+{% if not authorized %}
+  <p class="msg">Informe o token para ver os jobs.</p>
+{% elif not jobs %}
+  <p class="msg">Nenhum job executado ainda.</p>
+{% else %}
+<table>
+  <caption class="sr">Jobs</caption>
+  <thead><tr><th>Id</th><th>Tipo</th><th>Status</th><th>Mensagem</th></tr></thead>
+  <tbody>{% for j in jobs %}
+    <tr><td>{{ j.id }}</td><td>{{ j.kind }}{% if j.params.source %} ({{ j.params.source }}){% endif %}</td>
+      <td><span class="badge {{ j.status }}">{{ j.status }}</span></td><td>{{ j.message or '' }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+{% endif %}

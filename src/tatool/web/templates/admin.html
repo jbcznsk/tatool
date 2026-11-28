@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Administração{% endblock %}
+{% block content %}
+<h1>Administração</h1>
+<h2>Estatísticas</h2>
+{% if stats %}
+  <dl class="stats">{% for k, v in stats.items() %}{% if v is mapping %}{% for k2, v2 in v.items() %}<div><dt>{{ k }}: {{ k2 }}</dt><dd>{{ v2 }}</dd></div>{% endfor %}{% else %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endif %}{% endfor %}</dl>
+{% else %}<p class="msg">Sem estatísticas disponíveis.</p>{% endif %}
+<h2>Tarefas</h2>
+{% if disabled %}
+  <p class="msg error" role="alert">Administração desabilitada: defina <code>TATOOL_ADMIN_TOKEN</code>.</p>
+{% else %}
+<form class="admin" hx-target="#jobs" hx-swap="innerHTML" hx-include="this" onsubmit="return false">
+  <label>Token de administrador <input type="password" name="token" autocomplete="off" required></label>
+  <label>Fonte (opcional)
+    <select name="source"><option value="">Todas</option>
+      {% for s in sources %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select></label>
+  <div class="buttons">
+    <button type="button" hx-post="/admin/run/download">Baixar PDFs</button>
+    <button type="button" hx-post="/admin/run/ingest">Indexar (ingest)</button>
+  </div>
+</form>
+{% endif %}
+<div id="jobs" hx-get="/admin/jobs" hx-trigger="every 4s" hx-include="[name=token]" aria-live="polite">
+  <p class="msg">Informe o token para ver os jobs.</p>
+</div>
+{% endblock %}

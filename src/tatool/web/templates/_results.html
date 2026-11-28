@@ -1,0 +1,24 @@
+{% if error %}
+  <p class="msg error" role="alert">Não foi possível buscar agora: {{ error }}</p>
+{% elif not q %}
+  <p class="msg">Digite uma consulta para começar.</p>
+{% elif not hits %}
+  <p class="msg">Nenhum resultado para “{{ q }}”. Tente outros termos ou remova filtros.</p>
+{% else %}
+  <p class="count">{{ hits|length }} documento{{ 's' if hits|length != 1 }} para “{{ q }}”</p>
+  <ol class="hits">
+  {% for h in hits %}
+    <li class="hit">
+      <h2><a href="/documento/{{ h.doc_id }}">{{ h.title }}</a></h2>
+      <p class="meta">{% if h.year %}{{ h.year }} · {% endif %}{{ h.source }} · relevância {{ '%.2f'|format(h.score) }}</p>
+      {% for s in h.snippets %}
+        <blockquote>{{ s.text|truncate(320) }}
+          {% if s.page %}<cite>p. {{ s.page }}</cite>{% elif s.type == 'abstract' %}<cite>resumo</cite>{% endif %}
+        </blockquote>
+      {% endfor %}
+      <p class="actions"><a href="/documento/{{ h.doc_id }}">Ver documento</a>
+        <a href="/api/documents/{{ h.doc_id }}/pdf" target="_blank" rel="noopener">Abrir PDF</a></p>
+    </li>
+  {% endfor %}
+  </ol>
+{% endif %}

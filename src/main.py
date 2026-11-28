@@ -1,7 +1,7 @@
-import pymupdf
 import re
-import urllib.request
 import sys
+
+import pymupdf
 
 # def extrair_resumo(link, name):
 #     file_name = name + ".pdf"
@@ -25,7 +25,7 @@ def extrair_resumo(file_name):
             linhas = [l.strip() for l in texto.splitlines() if l.strip()]
             if linhas and linhas[0].upper() == "RESUMO":
                 corpo = "\n".join(linhas[1:])
-                m = re.search(r"(Palavras[- ]chave:.*)", corpo, re.S | re.I)
+                m = re.search(r"(Palavras[- ]chave:.*)", corpo, re.DOTALL | re.IGNORECASE)
                 if m:
                     corpo = corpo[:m.end()]
                 return corpo

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Buscar{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Encontre TCCs pelo assunto</h1>
+  <p>Descreva em linguagem natural o que você procura.</p>
+  <form class="search" role="search" action="/" hx-get="/ui/results" hx-target="#results"
+        hx-trigger="submit" hx-indicator="#loading" hx-push-url="false">
+    <label for="q" class="sr">Consulta</label>
+    <input id="q" name="q" type="search" required autofocus
+           placeholder="Ex.: aprendizado de máquina para diagnóstico médico">
+    <div class="filters">
+      <label>Ano
+        <select name="year"><option value="">Todos</option>
+          {% for y in years %}<option value="{{ y }}">{{ y }}</option>{% endfor %}
+        </select></label>
+      <label>Fonte
+        <select name="source"><option value="">Todas</option>
+          {% for s in sources %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+        </select></label>
+      <button type="submit">Buscar</button>
+    </div>
+  </form>
+  <p id="loading" class="htmx-indicator" role="status">Buscando…</p>
+</section>
+<section id="results" aria-live="polite"></section>
+{% endblock %}
