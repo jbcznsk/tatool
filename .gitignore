@@ -1,6 +1,5 @@
 resources/tccs/
 meu_plano.txt
-PLANO_IMPLEMENTACAO.md
 .venv/
 data/
 __pycache__/
