@@ -30,3 +30,15 @@ def test_e5_real_model():
     p = e.embed_passages(["Redes neurais convolucionais classificam imagens.", "Receita de bolo."])
     sims = [sum(a * b for a, b in zip(v1, q)) for q in p]
     assert sims[0] > sims[1]
+
+
+def test_resolve_device(monkeypatch):
+    torch = pytest.importorskip("torch")
+    from tatool.embeddings.st import resolve_device
+
+    assert resolve_device("cpu") == "cpu"
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    monkeypatch.setattr(torch.backends.mps, "is_available", lambda: True)
+    assert resolve_device("auto") == "mps"
+    monkeypatch.setattr(torch.backends.mps, "is_available", lambda: False)
+    assert resolve_device("auto") == "cpu"
