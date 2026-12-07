@@ -85,7 +85,8 @@ IP="$(curl -fsS https://api.ipify.org || hostname -I | awk '{print $1}')"
 cat <<EOF
 
 Pronto. Próximos passos:
-  1. No seu computador, envie os dados:  ./deploy/sync-data.sh $DEPLOY_USER@$IP
+  1. No seu computador, envie os dados:  ./deploy/sync-data-linux.sh $DEPLOY_USER@$IP
+     (no macOS: ./deploy/sync-data-mac.sh; porta SSH diferente da 22: veja deploy/README.md)
   2. Acesse: ${DOMAIN:+https://$DOMAIN}${DOMAIN:-http://$IP}
   (Sem os dados enviados, o site abre mas a busca não acha nada.)
 EOF

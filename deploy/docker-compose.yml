@@ -1,7 +1,7 @@
 # Sobe o TATool na VPS. Rode a partir da raiz do repositório:
 #   docker compose -f deploy/docker-compose.yml up -d --build
 # Os dados (índice + SQLite) e os PDFs ficam fora da imagem, em ../data e ../resources/tccs,
-# e são enviados do seu computador com deploy/sync-data.sh.
+# e são enviados do seu computador com deploy/sync-data-linux.sh ou sync-data-mac.sh.
 services:
   tatool:
     build:

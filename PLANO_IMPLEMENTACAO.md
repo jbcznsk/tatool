@@ -42,7 +42,7 @@ Para nova fonte: criar `sources/<nome>.py` com `name`, `local_dir`, `list_docume
 3. Mostrar autores (já em `DocRef.authors`, mas não persistidos no SQLite/UI) e "documentos semelhantes" revisados na UI.
 4. Limpeza de arquivos legados: `src/main.py`, `src/download_ufpr_bcc.sh`, `src/tccs/` (1,4 GB de PDFs não versionados), `a`, `notes.md` — confirmar com o usuário antes de apagar.
 5. Acelerar ingestão (GPU/batch maior/paralelismo) se o acervo crescer.
-6. Fase 7: deploy na VPS HostGator (Ubuntu, 4 GB) preparado em `deploy/` (ver `deploy/README.md`) — falta rodar o bootstrap na VPS e validar. Decisão: ingestão local + `sync-data.sh`; VPS só serve, com Qdrant **embutido** (1 worker), não servidor. Caddy compartilhado em `/srv/caddy` para outros projetos. Restam: auth admin, storage de PDFs abstrato. Fase 8 (docs/README, logs).
+6. Fase 7: deploy na VPS HostGator (Ubuntu, 4 GB) preparado em `deploy/` (ver `deploy/README.md`) — falta rodar o bootstrap na VPS e validar. Decisão: ingestão local + `sync-data-linux.sh`/`sync-data-mac.sh`; VPS só serve, com Qdrant **embutido** (1 worker), não servidor. Caddy compartilhado em `/srv/caddy` para outros projetos. Restam: auth admin, storage de PDFs abstrato. Fase 8 (docs/README, logs).
 7. Novas fontes (outros cursos/DSpace; o OAI-PMH do DSpace é o caminho preferido).
 
 ## Como usar este plano (agentes)
