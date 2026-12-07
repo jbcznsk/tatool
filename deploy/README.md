@@ -30,6 +30,15 @@ No **seu computador**, na raiz do repo, envie os dados (o script do passo anteri
 ./deploy/sync-data.sh deploy@IP-DA-VPS
 ```
 
+**Porta SSH diferente de 22?** Crie um apelido em `~/.ssh/config` no seu computador e use-o
+no lugar de `usuario@IP` (`ssh-copy-id` aceita `-p PORTA`):
+```
+Host tatool-vps
+    HostName IP-DA-VPS
+    Port 22022
+    User deploy
+```
+
 ## 2. Atualizar
 
 - **Acervo** (novos TCCs): `tatool download ...` → `tatool ingest` → `./deploy/sync-data.sh deploy@IP`.
@@ -38,7 +47,7 @@ No **seu computador**, na raiz do repo, envie os dados (o script do passo anteri
 ## 3. Deploy automático (opcional)
 
 Em GitHub › Settings › Secrets and variables › Actions:
-- variáveis `VPS_HOST` (IP ou domínio) e `VPS_USER` (usuário de deploy);
+- variáveis `VPS_HOST` (IP ou domínio), `VPS_USER` (usuário de deploy) e `VPS_PORT` (se não for 22);
 - segredo `VPS_SSH_KEY`: uma chave privada **só para isso** (`ssh-keygen -t ed25519 -f tatool-deploy`),
   com a pública adicionada em `~/.ssh/authorized_keys` do usuário de deploy na VPS.
 
