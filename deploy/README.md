@@ -1,7 +1,7 @@
 # Deploy na VPS
 
 Arquitetura: a VPS só **serve** as buscas. A ingestão roda no seu computador e o resultado
-(`data/` + `resources/tccs/`) é enviado com `sync-data.sh`.
+(`data/` + `resources/tccs/`) é enviado com `sync-data-linux.sh` ou `sync-data-mac.sh`.
 
 ```
 Internet ──> Caddy (80/443, HTTPS automático, /srv/caddy) ──rede "web"──> tatool:8000 (/srv/tatool)
@@ -25,14 +25,27 @@ Instala Docker, cria swap de 2 GB, cria o usuário de deploy (uid 1000), clona o
 `/srv/tatool`, sobe o app e o Caddy. Sem domínio, o site fica em `http://IP-DA-VPS`.
 O primeiro build leva alguns minutos (baixa torch e o modelo de embeddings).
 
-No **seu computador**, na raiz do repo, envie os dados (o script do passo anterior mostra o usuário certo):
+No **seu computador**, na raiz do repo, envie os dados com o script do seu sistema
+(o script do passo anterior mostra o usuário certo):
 ```bash
-./deploy/sync-data.sh deploy@IP-DA-VPS
+./deploy/sync-data-linux.sh deploy@IP-DA-VPS   # Linux
+./deploy/sync-data-mac.sh deploy@IP-DA-VPS     # macOS (o rsync nativo não aceita --info=progress2)
+```
+
+SSH numa porta diferente da 22? Crie um atalho em `~/.ssh/config` e use o nome dele no lugar de `deploy@IP`:
+```
+Host tatool
+    HostName IP-DA-VPS
+    Port 22022
+    User deploy
+```
+```bash
+./deploy/sync-data-mac.sh tatool
 ```
 
 ## 2. Atualizar
 
-- **Acervo** (novos TCCs): `tatool download ...` → `tatool ingest` → `./deploy/sync-data.sh deploy@IP`.
+- **Acervo** (novos TCCs): `tatool download ...` → `tatool ingest` → `./deploy/sync-data-linux.sh deploy@IP` (ou `sync-data-mac.sh`).
 - **Código**: `ssh deploy@IP /srv/tatool/deploy/update.sh`, ou automático (abaixo).
 
 ## 3. Deploy automático (opcional)

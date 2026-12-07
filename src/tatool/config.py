@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     qdrant_url: str | None = None  # se definido, usa servidor (VPS)
     qdrant_collection: str = "tatool_chunks"
     embed_model: str = "intfloat/multilingual-e5-small"
+    embed_device: str = "auto"  # auto (cuda > mps > cpu), cpu, mps, cuda...
     chunk_tokens: int = 400
     chunk_overlap: int = 50
     admin_token: str | None = None
