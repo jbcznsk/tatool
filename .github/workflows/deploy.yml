@@ -1,7 +1,10 @@
 # Deploy automático na VPS a cada push na main.
 # Fica desligado até você configurar no GitHub (Settings > Secrets and variables > Actions):
-#   variáveis: VPS_HOST (IP ou domínio), VPS_USER (ex.: deploy)
+#   variáveis: VPS_HOST (IP ou domínio), VPS_USER (ex.: deploy), VPS_PORT (opcional, padrão 22),
+#              VPS_FINGERPRINT (opcional, recomendado: impressão SHA256 da chave do servidor)
 #   segredo:   VPS_SSH_KEY (chave privada cuja pública está em ~deploy/.ssh/authorized_keys)
+# Na VPS, prenda essa chave ao script de atualização:
+#   command="/srv/tatool/deploy/update.sh",restrict ssh-ed25519 AAAA... github-actions
 name: Deploy VPS
 
 on:
@@ -21,6 +24,8 @@ jobs:
         with:
           host: ${{ vars.VPS_HOST }}
           username: ${{ vars.VPS_USER }}
+          port: ${{ vars.VPS_PORT || 22 }}
+          fingerprint: ${{ vars.VPS_FINGERPRINT }}
           key: ${{ secrets.VPS_SSH_KEY }}
           command_timeout: 30m
           script: /srv/tatool/deploy/update.sh
