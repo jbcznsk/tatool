@@ -6,15 +6,36 @@
   <title>{% block title %}TATool{% endblock %} · TATool</title>
   <link rel="icon" href="/static/tatu.jpg">
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/theme-xp.css">
+  <script>try{if(localStorage.getItem("tatool-theme")==="xp")document.documentElement.dataset.theme="xp"}catch(e){}</script>
   <script src="https://unpkg.com/htmx.org@1.9.12" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Pular para o conteúdo</a>
+  <div class="window">
   <header class="site">
     <a class="brand" href="/"><img src="/static/tatu.jpg" alt="" width="36" height="36"><span>TATool</span></a>
-    <nav aria-label="Principal"><a href="/">Buscar</a><a href="/admin">Administração</a></nav>
+    <nav aria-label="Principal"><a href="/">Buscar</a><a href="/admin">Administração</a>
+      <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false">Tema XP</button>
+      <span class="win-controls" aria-hidden="true"><span>_</span><span>□</span><span class="close">×</span></span></nav>
   </header>
   <main id="main">{% block content %}{% endblock %}</main>
+  </div>
   <footer class="site">TATool · busca semântica em TCCs</footer>
+  <script>
+    (function () {
+      var root = document.documentElement, btn = document.getElementById("theme-toggle");
+      function sync() {
+        var xp = root.dataset.theme === "xp";
+        btn.setAttribute("aria-pressed", xp ? "true" : "false");
+      }
+      btn.addEventListener("click", function () {
+        if (root.dataset.theme === "xp") delete root.dataset.theme; else root.dataset.theme = "xp";
+        try { localStorage.setItem("tatool-theme", root.dataset.theme || "default"); } catch (e) {}
+        sync();
+      });
+      sync();
+    })();
+  </script>
 </body>
 </html>
