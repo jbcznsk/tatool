@@ -51,11 +51,17 @@ Host tatool
 ## 3. Deploy automático (opcional)
 
 Em GitHub › Settings › Secrets and variables › Actions:
-- variáveis `VPS_HOST` (IP ou domínio) e `VPS_USER` (usuário de deploy);
-- segredo `VPS_SSH_KEY`: uma chave privada **só para isso** (`ssh-keygen -t ed25519 -f tatool-deploy`),
-  com a pública adicionada em `~/.ssh/authorized_keys` do usuário de deploy na VPS.
+- variáveis `VPS_HOST` (IP ou domínio), `VPS_USER` (usuário de deploy) e, se o SSH não estiver na 22, `VPS_PORT`;
+- variável `VPS_FINGERPRINT` (recomendado): impressão da chave do servidor, para o GitHub recusar um servidor
+  falso. Pegue com `ssh-keyscan -p PORTA IP | ssh-keygen -lf -` (linha ECDSA, valor `SHA256:...`);
+- segredo `VPS_SSH_KEY`: uma chave privada **só para isso** (`ssh-keygen -t ed25519 -f tatool-deploy`).
+  Na VPS, adicione a pública em `~/.ssh/authorized_keys` do usuário de deploy presa ao script de atualização,
+  assim a chave não abre um shell mesmo se vazar:
+  ```
+  command="/srv/tatool/deploy/update.sh",restrict ssh-ed25519 AAAA... tatool-deploy
+  ```
 
-Com isso, cada push na `main` roda `deploy/update.sh` na VPS.
+Com isso, cada push na `main` roda `deploy/update.sh` na VPS. Para rodar à mão: Actions › Deploy VPS › Run workflow.
 
 ## Domínio
 
