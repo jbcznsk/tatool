@@ -28,4 +28,6 @@ object.pdf{width:100%;height:75vh;border:1px solid var(--line)}
 .stats dt{color:var(--muted);font-size:.85rem}.stats dd{margin:0;font-size:1.4rem;font-weight:700}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.4rem;border-bottom:1px solid var(--line)}
 .badge{padding:.1rem .5rem;border-radius:.8rem;border:1px solid var(--line)}.badge.error{color:var(--err)}.badge.done{color:#2e7d32}
+.theme-toggle{margin-left:1rem;padding:.2rem .7rem;font-size:.85rem;background:transparent;color:var(--fg);border:1px solid var(--line)}
+.win-controls{display:none}
 @media (max-width:480px){nav a{margin:0 .5rem 0 0}}

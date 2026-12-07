@@ -1,0 +1,61 @@
+/* Tema "XP": inspirado na estética do Windows XP (janela azul, botões em relevo,
+   barra de tarefas). Só CSS, sem imagens. Ativo com <html data-theme="xp">. */
+[data-theme=xp]{--bg:#ece9d8;--fg:#000;--muted:#4b4b4b;--card:#fff;--line:#919b9c;--accent:#0b4fc4;--accent-fg:#000;--err:#c00000;color-scheme:light}
+[data-theme=xp] body{
+  font:13px/1.5 Tahoma,"Segoe UI",Verdana,sans-serif;min-height:100vh;padding:1.5rem 1rem 3.5rem;
+  background:
+    radial-gradient(ellipse 75% 32% at 22% 100%,#4f9a2a 0 60%,transparent 61%),
+    radial-gradient(ellipse 85% 26% at 88% 100%,#68b336 0 60%,transparent 61%),
+    radial-gradient(ellipse 18% 6% at 70% 22%,#fff9 0 55%,transparent 60%),
+    radial-gradient(ellipse 14% 5% at 30% 14%,#fffa 0 55%,transparent 60%),
+    linear-gradient(#2a64cf,#5d9be6 45%,#a9d3f5 75%,#d6ecfa);
+  background-attachment:fixed}
+
+/* Janela */
+[data-theme=xp] .window{max-width:62rem;margin:0 auto;background:var(--bg);border:3px solid #0831d9;border-top:0;
+  border-radius:8px 8px 0 0;box-shadow:3px 4px 14px #0007}
+[data-theme=xp] header.site{max-width:none;margin:0;padding:.25rem .3rem .25rem .6rem;border-radius:7px 7px 0 0;color:#fff;
+  background:linear-gradient(#0997ff,#0053ee 8%,#0050ee 40%,#06f 88%,#06f 93%,#005bff 95%,#003dd7 96%,#003dd7)}
+[data-theme=xp] .brand{color:#fff;font:bold 15px "Trebuchet MS",Tahoma,sans-serif;text-shadow:1px 1px #0f1089}
+[data-theme=xp] .brand img{width:18px;height:18px;border-radius:2px}
+[data-theme=xp] nav{display:flex;align-items:center;flex-wrap:wrap;gap:.2rem}
+[data-theme=xp] nav a{color:#fff;text-decoration:none;margin:0 .5rem}[data-theme=xp] nav a:hover{text-decoration:underline}
+[data-theme=xp] .win-controls{display:flex;gap:2px;margin-left:.6rem}
+[data-theme=xp] .win-controls span{width:21px;height:21px;display:grid;place-items:center;color:#fff;font:bold 13px/1 Tahoma,sans-serif;
+  border:1px solid #fff;border-radius:3px;background:linear-gradient(135deg,#3c8cff,#2163e8 60%,#1a4fc4)}
+[data-theme=xp] .win-controls .close{background:linear-gradient(135deg,#f08a6c,#e0522a 55%,#c13a12)}
+[data-theme=xp] main{max-width:none;padding:1rem 1.2rem}
+[data-theme=xp] h1,[data-theme=xp] h2{font-family:"Trebuchet MS",Tahoma,sans-serif;color:#0a246a}
+[data-theme=xp] a{color:#0b4fc4}
+
+/* Controles */
+[data-theme=xp] .search input[type=search],[data-theme=xp] select,[data-theme=xp] input[type=password]{
+  border:1px solid #7f9db9;border-radius:0;background:#fff;color:#000;font:inherit;font-size:14px}
+[data-theme=xp] .search input[type=search]{padding:.45rem .6rem}
+[data-theme=xp] label{color:#000}
+[data-theme=xp] button{font:13px Tahoma,sans-serif;color:#000;min-width:75px;padding:.3rem .9rem;border:1px solid #003c74;border-radius:3px;
+  background:linear-gradient(#fff,#ecebe6 86%,#d6d0c5)}
+[data-theme=xp] button:hover{box-shadow:inset -1px 1px #fff0cf,inset 1px 2px #fdd889,inset -2px 2px #fbc761,inset 2px -2px #e5a01a}
+[data-theme=xp] button:active{background:linear-gradient(#cdcac3,#e3e3db 8%,#e5e5de 94%,#f2f2f1)}
+[data-theme=xp] button:focus-visible,[data-theme=xp] a:focus-visible,[data-theme=xp] input:focus-visible,[data-theme=xp] select:focus-visible{outline:1px dotted #000;outline-offset:-4px}
+[data-theme=xp] .theme-toggle{margin:0 0 0 .4rem;min-width:0;padding:.1rem .6rem;font-size:12px}
+
+/* Resultados como painéis */
+[data-theme=xp] .hit{border:1px solid var(--line);border-radius:3px;padding:0 .9rem .6rem;box-shadow:1px 1px 0 #fff inset}
+[data-theme=xp] .hit h2{margin:0 -.9rem .4rem;padding:.35rem .9rem;font-size:13px;border-radius:3px 3px 0 0;
+  background:linear-gradient(90deg,#fff,#c6d3f7)}
+[data-theme=xp] .hit h2 a{color:#215dc6;text-decoration:none}[data-theme=xp] .hit h2 a:hover{color:#428eff;text-decoration:underline}
+[data-theme=xp] blockquote{border-left-color:#7f9db9}
+[data-theme=xp] .tags li,[data-theme=xp] .badge{border-radius:2px;border-color:#7f9db9;background:#fff}
+[data-theme=xp] .stats div{border-radius:3px;background:#fff}
+[data-theme=xp] th{background:#ebeadb;border-bottom:2px solid #d6d2c2;font-weight:normal}
+[data-theme=xp] object.pdf{border:2px inset #d4d0c8}
+
+/* Barra de tarefas */
+[data-theme=xp] footer.site{position:fixed;left:0;right:0;bottom:0;max-width:none;margin:0;height:30px;padding:0 .8rem 0 0;color:#fff;
+  font-size:12px;justify-content:flex-start;flex-wrap:nowrap;z-index:5;
+  background:linear-gradient(#1f2f86,#3165c4 3%,#3682e5 6%,#4490e6 10%,#3883e5 12%,#2b71e0 15%,#2663da 18%,#235bd6 20%,#2157d6 38%,#245ddb 54%,#2562df 86%,#2158d4 92%,#1d4ec0 95%,#1941a5)}
+[data-theme=xp] footer.site::before{content:"tatool";height:100%;display:flex;align-items:center;padding:0 1.4rem 0 .9rem;
+  font:italic bold 17px "Trebuchet MS",sans-serif;text-shadow:1px 1px 3px #0008;border-radius:0 10px 10px 0;
+  background:linear-gradient(#3c8f3c,#3ea53e 10%,#3fb03f 50%,#349a34 90%,#2a7f2a)}
+@media (max-width:480px){[data-theme=xp] body{padding:0 0 3rem}[data-theme=xp] .window{border-radius:0}[data-theme=xp] .win-controls{display:none}}
