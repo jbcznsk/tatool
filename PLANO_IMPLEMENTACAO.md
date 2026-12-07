@@ -42,7 +42,7 @@ Para nova fonte: criar `sources/<nome>.py` com `name`, `local_dir`, `list_docume
 3. Mostrar autores (já em `DocRef.authors`, mas não persistidos no SQLite/UI) e "documentos semelhantes" revisados na UI.
 4. Limpeza de arquivos legados: `src/main.py`, `src/download_ufpr_bcc.sh`, `src/tccs/` (1,4 GB de PDFs não versionados), `a`, `notes.md` — confirmar com o usuário antes de apagar.
 5. Acelerar ingestão (GPU/batch maior/paralelismo) se o acervo crescer.
-6. Fase 7 (Docker + Qdrant servidor + HTTPS + auth admin + storage de PDFs abstrato) e Fase 8 (docs/README, logs).
+6. Fase 7: deploy na VPS HostGator (Ubuntu, 4 GB) preparado em `deploy/` (ver `deploy/README.md`) — falta rodar o bootstrap na VPS e validar. Decisão: ingestão local + `sync-data.sh`; VPS só serve, com Qdrant **embutido** (1 worker), não servidor. Caddy compartilhado em `/srv/caddy` para outros projetos. Restam: auth admin, storage de PDFs abstrato. Fase 8 (docs/README, logs).
 7. Novas fontes (outros cursos/DSpace; o OAI-PMH do DSpace é o caminho preferido).
 
 ## Como usar este plano (agentes)
@@ -77,7 +77,7 @@ src/tatool/
   web/            # templates/, static/
   cli.py          # `tatool download|ingest|search|serve`
 tests/
-docker/           # Dockerfile, docker-compose.yml (fase 7)
+deploy/           # docker-compose, Caddy, scripts de VPS (Dockerfile na raiz)
 ```
 
 ## Fase 0 — Fundação
@@ -117,10 +117,10 @@ docker/           # Dockerfile, docker-compose.yml (fase 7)
 - [x] 6.3 Página admin: fontes, estatísticas do acervo, disparar download/ingestão. Responsivo e acessível. **Aceite:** fluxo completo manual: buscar → abrir TCC → abrir PDF.
 
 ## Fase 7 — Portabilidade para VPS
-- [ ] 7.1 `Dockerfile` + `docker-compose.yml` (app + Qdrant server + volume de dados). Config 100% por env.
-- [ ] 7.2 Reverse proxy (Caddy/Nginx) com HTTPS; autenticação básica ou token para rotas admin; CORS configurável.
+- [x] 7.1 `Dockerfile` + `deploy/docker-compose.yml` (app + volumes de dados). Qdrant embutido na VPS (só leitura de buscas; ingestão é local), servidor Qdrant fica para quando houver ingestão remota.
+- [~] 7.2 Reverse proxy Caddy com HTTPS (`deploy/caddy/`, compartilhado entre projetos) feito; falta auth/CORS (admin segue desligado sem `TATOOL_ADMIN_TOKEN`).
 - [ ] 7.3 Storage de PDFs abstraído (disco local → S3 compatível, opcional); metadados migráveis para Postgres (sem pgvector).
-- [ ] 7.4 Documentar deploy e backup/restauração no `README.md`. **Aceite:** subir tudo com `docker compose up` do zero e buscar.
+- [~] 7.4 Documentar deploy (`deploy/README.md` feito; falta backup) e backup/restauração no `README.md`. **Aceite:** subir tudo com `docker compose up` do zero e buscar.
 
 ## Fase 8 — Qualidade e documentação
 - [ ] 8.1 Cobertura de testes dos módulos centrais; logs estruturados.

@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+data
+resources/tccs
+src/tccs
+**/__pycache__
+*.egg-info
+.pytest_cache
+.ruff_cache
+.env
+tests
+imgs
+deploy
