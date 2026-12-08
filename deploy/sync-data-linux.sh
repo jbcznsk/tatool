@@ -2,17 +2,23 @@
 # Envia o índice (data/) e os PDFs (resources/tccs/) do seu computador para a VPS. Versão Linux.
 # Rode na raiz do repositório, depois de `tatool ingest`:
 #   ./deploy/sync-data-linux.sh deploy@IP-DA-VPS      (ou um Host do ~/.ssh/config, ex.: tatool)
+#   ./deploy/sync-data-linux.sh tatool teste          (envia para o ambiente de teste)
 # SSH em porta diferente da 22? Configure no ~/.ssh/config (Host, HostName, Port, User).
 # Incremental: só transfere o que mudou. Pare o `tatool serve` local antes de rodar.
 set -euo pipefail
 
-TARGET="${1:?uso: $0 usuario@host}"
-APP_DIR=/srv/tatool
+TARGET="${1:?uso: $0 usuario@host [producao|teste]}"
+case "${2:-producao}" in
+  producao) APP_DIR=/srv/tatool; CONTAINER=tatool ;;
+  teste) APP_DIR=/srv/tatool-teste; CONTAINER=tatool-teste ;;
+  *) echo "Ambiente desconhecido: $2 (use producao ou teste)"; exit 1 ;;
+esac
 COMPOSE="docker compose -f $APP_DIR/deploy/docker-compose.yml"
 RSYNC=(rsync -az --delete --info=progress2)
 
 [ -d data ] && [ -d resources/tccs ] || { echo "Rode na raiz do repositório, com data/ e resources/tccs/ prontos."; exit 1; }
 
+echo "==> Destino: $TARGET:$APP_DIR"
 echo "==> PDFs (o site continua no ar)"
 "${RSYNC[@]}" resources/tccs/ "$TARGET:$APP_DIR/resources/tccs/"
 
@@ -21,4 +27,4 @@ ssh "$TARGET" "$COMPOSE stop tatool"
 "${RSYNC[@]}" --exclude '.lock' data/ "$TARGET:$APP_DIR/data/"
 ssh "$TARGET" "$COMPOSE start tatool"
 
-echo "==> Feito. Confira com: ssh $TARGET 'docker logs --tail 20 tatool'"
+echo "==> Feito. Confira com: ssh $TARGET 'docker logs --tail 20 $CONTAINER'"

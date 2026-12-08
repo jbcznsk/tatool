@@ -1,5 +1,11 @@
-# Deploy automático na VPS a cada push na main.
-# Fica desligado até você configurar no GitHub (Settings > Secrets and variables > Actions):
+# Deploy na VPS.
+#   - push na main            -> produção (tatool.jbcznsk.com)
+#   - "Run workflow" manual   -> escolha a branch e o ambiente; "teste" publica qualquer branch em
+#                                teste.tatool.jbcznsk.com. Pelo terminal:
+#                                gh workflow run deploy.yml --ref minha-branch -f ambiente=teste
+# Produção só aceita a main.
+#
+# Configuração no GitHub (Settings > Secrets and variables > Actions):
 #   variáveis: VPS_HOST (IP ou domínio), VPS_USER (ex.: deploy), VPS_PORT (opcional, padrão 22),
 #              VPS_FINGERPRINT (opcional, recomendado: impressão SHA256 da chave do servidor)
 #   segredo:   VPS_SSH_KEY (chave privada cuja pública está em ~deploy/.ssh/authorized_keys)
@@ -11,14 +17,34 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      ambiente:
+        description: "Onde publicar a branch escolhida"
+        type: choice
+        options: [teste, producao]
+        default: teste
 
-concurrency: deploy-vps
+concurrency: deploy-vps-${{ inputs.ambiente || 'producao' }}
 
 jobs:
   deploy:
     if: vars.VPS_HOST != ''
     runs-on: ubuntu-latest
+    env:
+      AMBIENTE: ${{ inputs.ambiente || 'producao' }}
+      BRANCH: ${{ github.ref_name }}
     steps:
+      - name: Confere ambiente e branch
+        run: |
+          if [ "$AMBIENTE" = producao ] && [ "$BRANCH" != main ]; then
+            echo "::error::Produção só recebe a main. Para testar $BRANCH, use o ambiente teste."
+            exit 1
+          fi
+          if [ "$AMBIENTE" = teste ]; then
+            echo "CMD=/srv/tatool/deploy/update.sh teste $BRANCH" >> "$GITHUB_ENV"
+          else
+            echo "CMD=/srv/tatool/deploy/update.sh" >> "$GITHUB_ENV"
+          fi
       - name: Atualiza a VPS via SSH
         uses: appleboy/ssh-action@v1
         with:
@@ -28,4 +54,4 @@ jobs:
           fingerprint: ${{ vars.VPS_FINGERPRINT }}
           key: ${{ secrets.VPS_SSH_KEY }}
           command_timeout: 30m
-          script: /srv/tatool/deploy/update.sh
+          script: ${{ env.CMD }}
