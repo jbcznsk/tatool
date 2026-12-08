@@ -16,7 +16,7 @@
 
 [data-theme=sustentavel] .hero{text-align:left;padding:1.5rem 0 .5rem}
 [data-theme=sustentavel] .hero h1{font-size:1.9rem;font-weight:650;letter-spacing:-.01em}
-[data-theme=sustentavel] .search input[type=search]{border-radius:.25rem;border-color:var(--muted)}
+[data-theme=sustentavel] .search #q{border-radius:.25rem;border-color:var(--muted)}
 [data-theme=sustentavel] .filters{justify-content:flex-start}
 [data-theme=sustentavel] select,[data-theme=sustentavel] .filters input[type=search]{border-radius:.25rem}
 [data-theme=sustentavel] button{background:transparent;color:var(--accent);border:2px solid var(--accent);border-radius:.25rem;font-weight:600}

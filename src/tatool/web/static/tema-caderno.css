@@ -1,0 +1,69 @@
+/* Tema "Caderno": folha pautada com margem vermelha, letra de mão e tinta azul, sugestões
+   como post-its coloridos presos com fita, bordas tortas de rabisco e marca-texto amarelo. */
+@import url("https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Caveat:wght@700&display=swap");
+
+[data-theme=caderno]{color-scheme:light;--bg:#fdfbf4;--fg:#26265a;--muted:#5a5a86;--card:#fffdf6;--line:#26265a;
+  --accent:#d1495b;--accent-fg:#fff;--hand:"Caveat","Comic Sans MS",cursive;
+  --sketch:255px 15px 225px 15px/15px 225px 15px 255px;
+  --yellow:#fff27a;--pink:#ffc6d9;--blue:#cfe8ff;--green:#c9f2c7}
+
+[data-theme=caderno] body{font:19px/1.5 "Patrick Hand","Comic Sans MS",cursive;background-color:var(--bg);
+  background-image:
+    linear-gradient(90deg,transparent 3.4rem,rgba(209,73,91,.45) 3.4rem,rgba(209,73,91,.45) 3.5rem,transparent 3.5rem),
+    repeating-linear-gradient(0deg,transparent 0 1.85rem,rgba(38,38,90,.12) 1.85rem 1.9rem)}
+[data-theme=caderno] a{color:var(--accent);text-decoration:underline wavy;text-underline-offset:4px;text-decoration-thickness:1px}
+
+[data-theme=caderno] .brand{color:var(--fg)}
+[data-theme=caderno] .brand span{font-family:var(--hand);font-size:2.1rem}
+[data-theme=caderno] .brand img{border:2px solid var(--fg);border-radius:var(--sketch);transform:rotate(-4deg)}
+[data-theme=caderno] nav a{color:var(--fg)}
+[data-theme=caderno] .theme-pick select{border:2px solid var(--fg);border-radius:var(--sketch);font-family:inherit}
+
+[data-theme=caderno] .hero h1{display:inline-block;font-family:var(--hand);font-size:clamp(2.6rem,6vw,4rem);line-height:1.1;
+  background:linear-gradient(transparent 58%,rgba(255,242,122,.95) 58% 90%,transparent 90%);transform:rotate(-1.5deg);padding:0 .4rem}
+[data-theme=caderno] .hero>h1+p{font-size:1.25rem}
+[data-theme=caderno] .search #q{border:2px solid var(--fg);border-radius:var(--sketch);background:#fff;
+  font-family:inherit;font-size:1.25rem;box-shadow:3px 4px 0 rgba(38,38,90,.15)}
+[data-theme=caderno] label{color:var(--fg);font-size:1rem}
+[data-theme=caderno] select,[data-theme=caderno] .filters input[type=search],[data-theme=caderno] input[type=password]{
+  border:2px solid var(--fg);border-radius:var(--sketch);background:#fff;font-family:inherit;font-size:1.05rem}
+[data-theme=caderno] button{background:var(--accent);color:#fff;border:2px solid var(--fg);border-radius:var(--sketch);
+  font-family:var(--hand);font-size:1.45rem;padding:.15rem 1.3rem;transform:rotate(-2deg);transition:transform .15s}
+[data-theme=caderno] button:hover{transform:rotate(1deg) scale(1.06)}
+[data-theme=caderno] button.link{background:none;border:0;color:var(--accent);font-family:inherit;font-size:1.1rem;padding:0;
+  transform:none;text-decoration:underline wavy}
+[data-theme=caderno] .hint{color:var(--muted);font-size:1rem}
+[data-theme=caderno] .meta,[data-theme=caderno] .people,[data-theme=caderno] .count{color:var(--muted);font-size:1rem}
+
+/* Sugestões como post-its */
+[data-theme=caderno] .suggestions-head h2{font-family:var(--hand);font-size:2.1rem}
+[data-theme=caderno] .suggestions-head h2::after{content:" ✎";color:var(--accent)}
+[data-theme=caderno] .cards{gap:1.8rem 1.4rem;padding:.6rem .3rem}
+[data-theme=caderno] .card-doc{position:relative;background:var(--yellow);border:0;border-radius:0 0 1.4rem 0;padding:1.3rem 1.1rem 1.1rem;
+  box-shadow:3px 7px 12px rgba(0,0,0,.16);transform:rotate(-1.6deg);transition:transform .15s}
+[data-theme=caderno] .card-doc:nth-child(4n+2){background:var(--pink);transform:rotate(1.4deg)}
+[data-theme=caderno] .card-doc:nth-child(4n+3){background:var(--blue);transform:rotate(-.7deg)}
+[data-theme=caderno] .card-doc:nth-child(4n){background:var(--green);transform:rotate(1deg)}
+[data-theme=caderno] .card-doc:hover{transform:rotate(0) scale(1.03);z-index:2}
+[data-theme=caderno] .card-doc::before{content:"";position:absolute;top:-.7rem;left:38%;width:4.5rem;height:1.3rem;
+  background:rgba(255,255,255,.6);box-shadow:0 1px 2px rgba(0,0,0,.12);transform:rotate(-4deg)}
+[data-theme=caderno] .card-doc h3{font-family:var(--hand);font-size:1.5rem;line-height:1.15}
+[data-theme=caderno] .card-doc h3 a,[data-theme=caderno] .hit h2 a{color:var(--fg);text-decoration:none}
+[data-theme=caderno] .card-doc h3 a:hover,[data-theme=caderno] .hit h2 a:hover{text-decoration:underline wavy var(--accent)}
+[data-theme=caderno] .teaser{font-size:1.05rem}
+
+[data-theme=caderno] .hit{background:#fff;border:2px solid var(--fg);border-radius:var(--sketch);box-shadow:4px 5px 0 rgba(38,38,90,.15);padding:1rem 1.3rem}
+[data-theme=caderno] .hit:nth-child(even){transform:rotate(.4deg)}[data-theme=caderno] .hit:nth-child(odd){transform:rotate(-.3deg)}
+[data-theme=caderno] .hit h2{font-family:var(--hand);font-size:1.8rem;line-height:1.1}
+[data-theme=caderno] mark{background:linear-gradient(transparent 45%,rgba(255,242,122,.95) 45%);color:inherit;border-radius:0;padding:0 .1rem}
+[data-theme=caderno] blockquote{border-left:3px solid var(--accent)}
+[data-theme=caderno] .abstract .label{font-family:var(--hand);font-size:1.3rem;color:var(--accent);text-transform:none;letter-spacing:0}
+[data-theme=caderno] .badge{border:2px dashed var(--accent);color:var(--accent);border-radius:var(--sketch)}
+[data-theme=caderno] .tags li{background:#fff;border:2px solid var(--fg);border-radius:var(--sketch)}
+[data-theme=caderno] .doc h1{font-family:var(--hand);font-size:2.7rem;line-height:1.1}
+[data-theme=caderno] .doc h2{font-family:var(--hand);font-size:1.9rem;color:var(--accent)}
+[data-theme=caderno] .people-list dt{color:var(--accent);font-family:var(--hand);font-size:1.3rem}
+[data-theme=caderno] object.pdf{border:2px solid var(--fg);border-radius:var(--sketch)}
+[data-theme=caderno] .msg{color:var(--muted)}
+[data-theme=caderno] footer.site{font-family:var(--hand);font-size:1.5rem;color:var(--muted)}
+[data-theme=caderno] footer.site::before{content:"~";margin-right:.4rem}

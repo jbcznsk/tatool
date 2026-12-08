@@ -1,0 +1,74 @@
+/* Tema "Terminal": monitor de fósforo verde. Fonte monoespaçada, brilho leve, linhas de
+   varredura, prompts ($, >, #), cursor piscando e destaque em âmbar. */
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&display=swap");
+
+[data-theme=terminal]{color-scheme:dark;--bg:#0b0f0a;--fg:#b6f7a8;--muted:#6faa63;--card:#0b0f0a;--line:#2f5a2a;
+  --accent:#e4ffcf;--accent-fg:#0b0f0a;--amber:#ffcc66}
+
+[data-theme=terminal] body{font:15px/1.6 "IBM Plex Mono",ui-monospace,Menlo,monospace;background-color:var(--bg);
+  background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px);text-shadow:0 0 4px rgba(182,247,168,.35)}
+[data-theme=terminal] ::selection{background:var(--fg);color:var(--bg)}
+[data-theme=terminal] a{color:var(--accent)}
+[data-theme=terminal] a:focus-visible,[data-theme=terminal] button:focus-visible,[data-theme=terminal] input:focus-visible,
+[data-theme=terminal] select:focus-visible{outline:1px dashed var(--amber);outline-offset:3px}
+
+[data-theme=terminal] header.site{border-bottom:1px dashed var(--line)}
+[data-theme=terminal] .brand{color:var(--fg)}
+[data-theme=terminal] .brand span::before{content:"~/";color:var(--muted)}
+[data-theme=terminal] .brand span::after{content:"▌";margin-left:.15rem;animation:tt-blink 1s steps(1) infinite}
+@keyframes tt-blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){[data-theme=terminal] .brand span::after{animation:none}}
+[data-theme=terminal] .brand img{border-radius:0;filter:grayscale(1) sepia(1) hue-rotate(55deg) saturate(3) brightness(.85)}
+[data-theme=terminal] nav a{color:var(--fg);text-decoration:none}
+[data-theme=terminal] nav a::before{content:"[";color:var(--muted)}[data-theme=terminal] nav a::after{content:"]";color:var(--muted)}
+[data-theme=terminal] nav a:hover{background:var(--fg);color:var(--bg);text-shadow:none}
+[data-theme=terminal] .theme-pick{color:var(--muted)}
+[data-theme=terminal] .theme-pick select{border-radius:0}
+
+[data-theme=terminal] .hero{text-align:left}
+[data-theme=terminal] .hero h1{font-size:1.6rem;font-weight:700}
+[data-theme=terminal] .hero h1::before{content:"$ ";color:var(--amber)}
+[data-theme=terminal] .hero>h1+p{color:var(--muted)}
+[data-theme=terminal] .hero>h1+p::before{content:"# "}
+[data-theme=terminal] .search{position:relative}
+[data-theme=terminal] .search::before{content:">";position:absolute;left:.9rem;top:.62rem;color:var(--amber);font-size:1.2rem;font-weight:700}
+[data-theme=terminal] .search #q{background:transparent;border:1px solid var(--line);border-radius:0;color:var(--fg);
+  font-family:inherit;padding-left:2.2rem;caret-color:var(--fg);text-shadow:inherit}
+[data-theme=terminal] input::placeholder{color:var(--muted);opacity:.8}
+[data-theme=terminal] .filters{justify-content:flex-start}
+[data-theme=terminal] label{color:var(--muted);text-transform:lowercase}
+[data-theme=terminal] select,[data-theme=terminal] .filters input[type=search],[data-theme=terminal] input[type=password]{
+  background:transparent;border:1px solid var(--line);border-radius:0;color:var(--fg);font-family:inherit}
+[data-theme=terminal] option{background:var(--bg);color:var(--fg)}
+[data-theme=terminal] button{background:var(--fg);color:var(--bg);border-radius:0;font-family:inherit;font-weight:700;
+  text-transform:lowercase;text-shadow:none}
+[data-theme=terminal] button::before{content:"./"}
+[data-theme=terminal] button:hover{background:var(--amber)}
+[data-theme=terminal] button.link{background:none;color:var(--accent);text-decoration:none}
+[data-theme=terminal] button.link::before{content:"[";color:var(--muted)}[data-theme=terminal] button.link::after{content:"]";color:var(--muted)}
+[data-theme=terminal] button.link:hover{background:var(--fg);color:var(--bg)}
+[data-theme=terminal] .hint{color:var(--muted)}
+[data-theme=terminal] .hint::before{content:"// "}
+[data-theme=terminal] .meta,[data-theme=terminal] .people,[data-theme=terminal] .count{color:var(--muted)}
+
+[data-theme=terminal] .hit,[data-theme=terminal] .card-doc{background:none;border:1px solid var(--line);border-radius:0}
+[data-theme=terminal] .hit h2,[data-theme=terminal] .card-doc h3{font-size:1rem;font-weight:700}
+[data-theme=terminal] .hit h2 a,[data-theme=terminal] .card-doc h3 a{color:var(--accent);text-decoration:none}
+[data-theme=terminal] .hit h2 a::before,[data-theme=terminal] .card-doc h3 a::before{content:"> ";color:var(--amber)}
+[data-theme=terminal] .hit h2 a:hover,[data-theme=terminal] .card-doc h3 a:hover{background:var(--fg);color:var(--bg);text-shadow:none}
+[data-theme=terminal] .suggestions-head h2{font-size:1rem}
+[data-theme=terminal] .suggestions-head h2::before{content:"## ";color:var(--muted)}
+[data-theme=terminal] mark{background:var(--amber);color:var(--bg);text-shadow:none;border-radius:0}
+[data-theme=terminal] blockquote{border-left:1px solid var(--line)}
+[data-theme=terminal] cite{color:var(--muted)}[data-theme=terminal] cite::before{content:"-- "}
+[data-theme=terminal] .abstract .label{color:var(--amber)}
+[data-theme=terminal] .badge{border:1px solid var(--amber);color:var(--amber);border-radius:0}
+[data-theme=terminal] .tags li{background:none;border:1px dashed var(--line);border-radius:0}
+[data-theme=terminal] .tags li::before{content:"#";color:var(--muted)}
+[data-theme=terminal] .doc h1{font-size:1.5rem}[data-theme=terminal] .doc h1::before{content:"# ";color:var(--amber)}
+[data-theme=terminal] .doc h2{font-size:1.05rem}[data-theme=terminal] .doc h2::before{content:"## ";color:var(--muted)}
+[data-theme=terminal] .people-list dt{color:var(--muted)}[data-theme=terminal] .people-list dt::after{content:":"}
+[data-theme=terminal] object.pdf{border:1px solid var(--line)}
+[data-theme=terminal] .msg{color:var(--muted)}
+[data-theme=terminal] footer.site{color:var(--muted);border-top:1px dashed var(--line)}
+[data-theme=terminal] footer.site::before{content:"EOF ·";margin-right:.5rem}

@@ -21,7 +21,7 @@
 [data-theme=neobrutalismo] .hero h1{font-family:"Archivo Black",sans-serif;font-size:clamp(2.2rem,6vw,3.8rem);line-height:1.05;text-transform:uppercase}
 [data-theme=neobrutalismo] .hero h1{display:inline-block;background:var(--pink);border:var(--b);box-shadow:6px 6px 0 #000;padding:.2rem .8rem;transform:rotate(-1.5deg)}
 [data-theme=neobrutalismo] .hero>h1+p{font-weight:700;font-size:1.1rem}
-[data-theme=neobrutalismo] .search input[type=search]{border:var(--b);border-radius:0;box-shadow:6px 6px 0 #000;font-size:1.2rem;background:#fff}
+[data-theme=neobrutalismo] .search #q{border:var(--b);border-radius:0;box-shadow:6px 6px 0 #000;font-size:1.2rem;background:#fff}
 [data-theme=neobrutalismo] label{color:#000;font-weight:700;text-transform:uppercase;font-size:.8rem;letter-spacing:.04em}
 [data-theme=neobrutalismo] select,[data-theme=neobrutalismo] .filters input[type=search],
 [data-theme=neobrutalismo] input[type=password]{border:var(--b);border-radius:0;box-shadow:3px 3px 0 #000;background:#fff}
