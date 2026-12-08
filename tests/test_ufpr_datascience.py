@@ -89,6 +89,14 @@ def test_person_and_course_names():
     assert course_name(["nada"]) is None
 
 
+def test_impossible_year_is_dropped():
+    import xml.etree.ElementTree as ET
+
+    xml = _rec(5).replace(">2025<", ">2052<")
+    ref = make()._parse_record(ET.fromstring(xml))
+    assert ref.year is None
+
+
 def test_registered():
     assert {"ufpr_datascience", "ufpr_graduacao"} <= set(list_sources())
     assert get_source("ufpr_datascience").local_dir == "datascience"

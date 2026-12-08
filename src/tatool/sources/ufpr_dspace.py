@@ -10,6 +10,7 @@ padrão nestas fontes (`verify_tls=False`). Só use essa exceção para este hos
 import logging
 import re
 import time
+from datetime import datetime
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 from collections.abc import Iterable
@@ -165,7 +166,8 @@ class UfprDspaceSource:
                 break
         year = None
         for d in f.get("date.issued", []):
-            if re.match(r"\d{4}", d):
+            # Ano impossível (ex.: 2052, erro de digitação no acervo) fica sem ano.
+            if re.match(r"\d{4}", d) and int(d[:4]) <= datetime.now().year + 1:
                 year = int(d[:4])
                 break
         return DocRef(
