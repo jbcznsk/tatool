@@ -15,6 +15,7 @@ class SearchHitOut(BaseModel):
     source: str = ""
     score: float
     snippets: list[Snippet] = Field(default_factory=list)
+    abstract: str | None = None
 
 
 class SearchResponse(BaseModel):

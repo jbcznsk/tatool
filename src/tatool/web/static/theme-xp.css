@@ -46,6 +46,7 @@
   background:linear-gradient(90deg,#fff,#c6d3f7)}
 [data-theme=xp] .hit h2 a{color:#215dc6;text-decoration:none}[data-theme=xp] .hit h2 a:hover{color:#428eff;text-decoration:underline}
 [data-theme=xp] blockquote{border-left-color:#7f9db9}
+[data-theme=xp] mark{background:#316ac5;color:#fff;border-radius:0}
 [data-theme=xp] .tags li,[data-theme=xp] .badge{border-radius:2px;border-color:#7f9db9;background:#fff}
 [data-theme=xp] .stats div{border-radius:3px;background:#fff}
 [data-theme=xp] th{background:#ebeadb;border-bottom:2px solid #d6d2c2;font-weight:normal}

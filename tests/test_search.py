@@ -69,8 +69,9 @@ def test_groups_and_orders():
     hits = svc().search("redes", limit=10)
     assert [h.doc_id for h in hits] == ["a", "c", "b"]
     assert hits[0].score == 1.0
-    assert len(hits[0].snippets) == 3
-    assert hits[0].snippets[0]["page"] == 1
+    assert len(hits[0].snippets) == 2  # MAX_SNIPPETS
+    assert hits[0].snippets[0]["page"] == 2  # a p. 1 (capa) não vira trecho
+    assert hits[0].abstract == "redes"  # veio do repo, pois nenhum chunk de resumo foi achado
 
 
 def test_filters_and_limit():
@@ -94,3 +95,35 @@ def test_reranker_hook():
         FakeEmbedder(), MemStore(ROWS), Repo({}), reranker=lambda q, hits: list(reversed(hits))
     )
     assert s.search("redes")[0].doc_id == "b"
+
+
+def test_noise_skipped_but_doc_kept_and_abstract_from_chunk():
+    toc = "Introdução . . . . . 12 Redes neurais . . . . . 14 Resultados . . . . . 30 Conclusão . . . . 41"
+    rows = [
+        row("t", toc, [1, 0]),
+        row("t", "Resumo sobre redes neurais. Outra frase.", [0.9, 0], page=None, type="abstract"),
+    ]
+    hits = SearchService(FakeEmbedder(), MemStore(rows), Repo({})).search("redes neurais")
+    assert hits[0].doc_id == "t" and hits[0].snippets == []
+    assert "redes neurais" in hits[0].abstract
+
+
+def test_cover_and_abstract_page_not_snippets():
+    rows = [
+        row("d", "Universidade Federal do Paraná. Detecção de fraude. Curitiba 2020.", [1, 0], page=1),
+        row("d", "Palavras-chave: redes; fraude. Abstract: fraud detection.", [1, 0], page=3),
+        row("d", "As redes detectam fraude em transações com boa precisão.", [0.9, 0], page=12),
+    ]
+    hits = SearchService(FakeEmbedder(), MemStore(rows), Repo({})).search("redes fraude")
+    assert [s["page"] for s in hits[0].snippets] == [12]
+
+
+def test_snippet_repeating_abstract_is_dropped():
+    abstract = "Este trabalho usa redes neurais para prever evasão de alunos na universidade."
+    rows = [
+        row("e", abstract, [1, 0], page=None, type="abstract"),
+        row("e", "Resumo. " + abstract, [1, 0], page=3),
+        row("e", "As redes treinadas usam notas do primeiro ano.", [0.9, 0], page=20),
+    ]
+    hits = SearchService(FakeEmbedder(), MemStore(rows), Repo({})).search("redes evasão")
+    assert [s["page"] for s in hits[0].snippets] == [20]

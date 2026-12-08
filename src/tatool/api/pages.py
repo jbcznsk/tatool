@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from tatool.search.service import field
+from tatool.search.snippets import highlight
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "web" / "templates"
 
@@ -23,6 +24,7 @@ def build_router(deps, require_admin_token: Callable[[str | None], bool]) -> API
     from tatool.api.app import normalize_sources, resolve_pdf, to_document
 
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+    templates.env.filters["highlight"] = highlight
     router = APIRouter(include_in_schema=False)
 
     def filters() -> dict:
