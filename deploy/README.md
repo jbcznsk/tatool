@@ -46,7 +46,7 @@ Host tatool
 ## 2. Atualizar
 
 - **Acervo** (novos TCCs): `tatool download ...` → `tatool ingest` → `./deploy/sync-data-linux.sh deploy@IP` (ou `sync-data-mac.sh`).
-- **Código**: `ssh deploy@IP /srv/tatool/deploy/update.sh`, ou automático (abaixo).
+- **Código**: `ssh deploy@IP /srv/tatool/deploy/update.sh`, ou automático (abaixo). Branch de teste: veja a seção 4.
 
 ## 3. Deploy automático (opcional)
 
@@ -62,6 +62,41 @@ Em GitHub › Settings › Secrets and variables › Actions:
   ```
 
 Com isso, cada push na `main` roda `deploy/update.sh` na VPS. Para rodar à mão: Actions › Deploy VPS › Run workflow.
+
+## 4. Ambiente de teste (qualquer branch)
+
+Um segundo TATool, separado da produção, para testar uma branch (ex.: acervo maior) sem mexer
+no site principal:
+
+| | Produção | Teste |
+|---|---|---|
+| Endereço | tatool.jbcznsk.com | teste.tatool.jbcznsk.com |
+| Pasta na VPS | `/srv/tatool` | `/srv/tatool-teste` |
+| Container | `tatool` | `tatool-teste` |
+| Código | sempre a `main` | a branch que você escolher |
+| Dados | `sync-data-*.sh tatool` | `sync-data-*.sh tatool teste` |
+
+**Publicar uma branch no teste:** Actions › Deploy VPS › Run workflow, escolha a branch e o
+ambiente `teste`. Pelo terminal:
+```bash
+gh workflow run deploy.yml --ref minha-branch -f ambiente=teste
+```
+A branch precisa estar no GitHub (`git push`). Produção só aceita a `main`.
+
+**Configuração (uma vez):**
+1. Na VPS, como root: `mkdir -p /srv/tatool-teste && chown deploy:deploy /srv/tatool-teste`.
+2. DNS: registro `A` `teste.tatool` → IP da VPS.
+3. `/srv/caddy/sites/tatool-teste.caddy`:
+   ```
+   teste.tatool.jbcznsk.com {
+   	encode gzip
+   	reverse_proxy tatool-teste:8000
+   }
+   ```
+   e recarregue o Caddy (comando em "Domínio").
+4. Rode o primeiro deploy de teste e envie dados: `./deploy/sync-data-mac.sh tatool teste`.
+
+O container de teste também tem `mem_limit` de 1,5 GB; com os dois no ar sobra bastante RAM.
 
 ## Domínio
 
