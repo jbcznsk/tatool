@@ -1,0 +1,40 @@
+/* Tema "Web sustentável": menos bytes e menos energia.
+   Só fontes do sistema, nenhuma imagem/fonte extra, sem sombras, gradientes ou animações,
+   cores sóbrias (fundo escuro no modo escuro gasta menos em telas OLED) e linhas curtas. */
+[data-theme=sustentavel]{--bg:#f3f2ea;--fg:#1e2a20;--muted:#55605a;--card:#f3f2ea;--line:#cdd2c2;
+  --accent:#2c6637;--accent-fg:#fff;--soft:#e2e8d3}
+@media (prefers-color-scheme:dark){[data-theme=sustentavel]{--bg:#121813;--fg:#e3e8dc;--muted:#a1aa9d;
+  --card:#121813;--line:#2b342c;--accent:#8cc597;--accent-fg:#0e140f;--soft:#1f2b21}}
+
+[data-theme=sustentavel] *{transition:none!important;animation:none!important;box-shadow:none!important}
+[data-theme=sustentavel] body{font:17px/1.65 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+[data-theme=sustentavel] main,[data-theme=sustentavel] header.site,[data-theme=sustentavel] footer.site{max-width:46rem}
+[data-theme=sustentavel] header.site{border-bottom:1px solid var(--line)}
+[data-theme=sustentavel] .brand img{filter:grayscale(1);opacity:.85}
+[data-theme=sustentavel] .brand span::after{content:" ·  leve";font-weight:400;font-size:.8rem;color:var(--accent)}
+[data-theme=sustentavel] nav a{text-underline-offset:3px}
+
+[data-theme=sustentavel] .hero{text-align:left;padding:1.5rem 0 .5rem}
+[data-theme=sustentavel] .hero h1{font-size:1.9rem;font-weight:650;letter-spacing:-.01em}
+[data-theme=sustentavel] .search input[type=search]{border-radius:.25rem;border-color:var(--muted)}
+[data-theme=sustentavel] .filters{justify-content:flex-start}
+[data-theme=sustentavel] select,[data-theme=sustentavel] .filters input[type=search]{border-radius:.25rem}
+[data-theme=sustentavel] button{background:transparent;color:var(--accent);border:2px solid var(--accent);border-radius:.25rem;font-weight:600}
+[data-theme=sustentavel] button:hover{background:var(--accent);color:var(--accent-fg)}
+[data-theme=sustentavel] button.link{border:0;text-decoration:underline}
+[data-theme=sustentavel] button.link:hover{background:none;color:var(--accent)}
+
+/* Resultados como lista simples, separados por linhas finas */
+[data-theme=sustentavel] .hit,[data-theme=sustentavel] .card-doc{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:1rem 0;margin:0}
+[data-theme=sustentavel] .cards{grid-template-columns:1fr;gap:0}
+[data-theme=sustentavel] .hit h2,[data-theme=sustentavel] .card-doc h3{font-size:1.1rem;font-weight:650}
+[data-theme=sustentavel] .hit h2 a,[data-theme=sustentavel] .card-doc h3 a{color:var(--fg);text-decoration-color:var(--line)}
+[data-theme=sustentavel] .hit h2 a:hover,[data-theme=sustentavel] .card-doc h3 a:hover{color:var(--accent)}
+[data-theme=sustentavel] blockquote{border-left:2px solid var(--accent);color:var(--fg)}
+[data-theme=sustentavel] mark{background:var(--soft);border-radius:0;padding:0}
+[data-theme=sustentavel] .abstract .label{color:var(--accent)}
+[data-theme=sustentavel] .tags li,[data-theme=sustentavel] .badge{border-radius:.25rem;background:none}
+[data-theme=sustentavel] object.pdf{border-radius:0}
+
+[data-theme=sustentavel] footer.site{border-top:1px solid var(--line);margin-top:2rem}
+[data-theme=sustentavel] footer.site::after{content:"Tema leve: fontes do sistema, sem imagens, sombras ou animações."}
