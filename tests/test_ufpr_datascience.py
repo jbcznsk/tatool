@@ -92,9 +92,10 @@ def test_person_and_course_names():
 def test_impossible_year_is_dropped():
     import xml.etree.ElementTree as ET
 
-    xml = _rec(5).replace(">2025<", ">2052<")
-    ref = make()._parse_record(ET.fromstring(xml))
-    assert ref.year is None
+    page = ("<OAI-PMH xmlns='http://www.openarchives.org/OAI/2.0/'>"
+            + _rec(5).replace(">2025<", ">2052<") + "</OAI-PMH>")
+    ref = make()._parse_record(ET.fromstring(page)[0])
+    assert ref is not None and ref.year is None
 
 
 def test_registered():
