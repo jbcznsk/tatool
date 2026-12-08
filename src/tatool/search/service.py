@@ -4,8 +4,11 @@ from collections.abc import Callable
 from typing import Any
 
 from tatool.models import SearchHit
+from tatool.search.snippets import excerpt, is_noise, is_pretext, overlap
 
-MAX_SNIPPETS = 3
+MAX_SNIPPETS = 2  # trechos do corpo por documento (o resumo vem à parte)
+SNIPPET_CHARS = 320
+ABSTRACT_CHARS = 420
 CANDIDATE_FACTOR = 5
 
 # Ponto de extensão: recebe (query, hits) e devolve hits reordenados (cross-encoder, híbrido...).
@@ -29,9 +32,13 @@ class SearchService:
         self.reranker = reranker
 
     def _group(
-        self, payloads: list[dict], limit: int, exclude: str | None = None
+        self, payloads: list[dict], limit: int, exclude: str | None = None, query: str = ""
     ) -> list[SearchHit]:
+        """Agrupa chunks por documento. O score do documento é o do melhor chunk (mesmo que seja
+        ruído, como o sumário: ele indica que o tema está no TCC), mas só trechos legíveis viram
+        snippet. O resumo é anexado à parte, recortado nos termos da consulta."""
         hits: dict[str, SearchHit] = {}
+        full_abstract: dict[str, str] = {}
         for p in payloads:
             doc_id = p.get("doc_id")
             if not doc_id or doc_id == exclude:
@@ -47,18 +54,28 @@ class SearchService:
                     score=score,
                 )
             hit.score = max(hit.score, score)
-            if len(hit.snippets) < MAX_SNIPPETS:
+            text = p.get("text") or ""
+            if p.get("type") == "abstract":
+                full_abstract.setdefault(doc_id, text)
+                continue
+            # Capa e página do resumo só repetem título/resumo: não viram trecho. Guarda um
+            # candidato extra para repor o que for descartado por repetir o resumo.
+            if len(hit.snippets) > MAX_SNIPPETS or is_noise(text) or p.get("page") == 1:
+                continue
+            cut = excerpt(text, query, SNIPPET_CHARS)
+            if cut and not is_pretext(cut) and all(s["text"] != cut for s in hit.snippets):
                 hit.snippets.append(
-                    {
-                        "text": p.get("text", ""),
-                        "page": p.get("page"),
-                        "type": p.get("type", "body"),
-                        "score": score,
-                    }
+                    {"text": cut, "page": p.get("page"), "type": "body", "score": score}
                 )
-        for h in hits.values():
+        ranked = sorted(hits.values(), key=lambda h: h.score, reverse=True)[:limit]
+        for h in ranked:
+            abstract = full_abstract.get(h.doc_id) or field(self.repo.get(h.doc_id), "abstract")
+            if abstract:
+                h.abstract = excerpt(str(abstract), query, ABSTRACT_CHARS)
+                h.snippets = [s for s in h.snippets if overlap(s["text"], str(abstract)) < 0.6]
             h.snippets.sort(key=lambda s: s["score"], reverse=True)
-        return sorted(hits.values(), key=lambda h: h.score, reverse=True)[:limit]
+            del h.snippets[MAX_SNIPPETS:]
+        return ranked
 
     def search(
         self, query: str, limit: int = 10, year: int | None = None, source: str | None = None
@@ -68,7 +85,7 @@ class SearchService:
             return []
         vec = self.embedder.embed_query(query)
         payloads = self.store.search(vec, limit=limit * CANDIDATE_FACTOR, year=year, source=source)
-        hits = self._group(payloads, limit)
+        hits = self._group(payloads, limit, query=query)
         if self.reranker:
             hits = self.reranker(query, hits)[:limit]
         return hits
