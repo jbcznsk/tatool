@@ -8,8 +8,10 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from tatool.search.service import field
-from tatool.search.snippets import highlight
+from tatool.search.snippets import excerpt, highlight
 
+SUGGESTIONS = 6
+TEASER_CHARS = 240
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "web" / "templates"
 
 
@@ -34,9 +36,27 @@ def build_router(deps, require_admin_token: Callable[[str | None], bool]) -> API
             names, years = [], []
         return {"sources": names, "years": years}
 
+    def suggestions() -> list[dict]:
+        try:
+            docs = deps.repo.random(SUGGESTIONS)
+        except Exception:  # noqa: BLE001 - página deve abrir mesmo sem base
+            return []
+        return [
+            {**d, "teaser": excerpt(d["abstract"], "", TEASER_CHARS) if d["abstract"] else ""}
+            for d in docs
+        ]
+
     @router.get("/", response_class=HTMLResponse)
     def index(request: Request):
-        return templates.TemplateResponse(request, "index.html", filters())
+        return templates.TemplateResponse(
+            request, "index.html", {**filters(), "suggestions": suggestions()}
+        )
+
+    @router.get("/ui/sugestoes", response_class=HTMLResponse)
+    def more_suggestions(request: Request):
+        return templates.TemplateResponse(
+            request, "_suggestions.html", {"suggestions": suggestions()}
+        )
 
     @router.get("/ui/results", response_class=HTMLResponse)
     def results(

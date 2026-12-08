@@ -41,11 +41,13 @@
 [data-theme=xp] .theme-toggle{margin:0 0 0 .4rem;min-width:0;padding:.1rem .6rem;font-size:12px}
 
 /* Resultados como painéis */
-[data-theme=xp] .hit{border:1px solid var(--line);border-radius:3px;padding:0 .9rem .6rem;box-shadow:1px 1px 0 #fff inset}
-[data-theme=xp] .hit h2{margin:0 -.9rem .4rem;padding:.35rem .9rem;font-size:13px;border-radius:3px 3px 0 0;
+[data-theme=xp] .hit,[data-theme=xp] .card-doc{border:1px solid var(--line);border-radius:3px;padding:0 .9rem .6rem;box-shadow:1px 1px 0 #fff inset}
+[data-theme=xp] .hit h2,[data-theme=xp] .card-doc h3{margin:0 -.9rem .4rem;padding:.35rem .9rem;font-size:13px;border-radius:3px 3px 0 0;
   background:linear-gradient(90deg,#fff,#c6d3f7)}
-[data-theme=xp] .hit h2 a{color:#215dc6;text-decoration:none}[data-theme=xp] .hit h2 a:hover{color:#428eff;text-decoration:underline}
+[data-theme=xp] .hit h2 a,[data-theme=xp] .card-doc h3 a{color:#215dc6;text-decoration:none}[data-theme=xp] .hit h2 a:hover,[data-theme=xp] .card-doc h3 a:hover{color:#428eff;text-decoration:underline}
 [data-theme=xp] blockquote{border-left-color:#7f9db9}
+[data-theme=xp] .card-doc{padding:0 .9rem .6rem}
+[data-theme=xp] .suggestions-head h2{font-size:14px;color:#fff;text-shadow:1px 1px 0 #0a246a}
 [data-theme=xp] mark{background:#316ac5;color:#fff;border-radius:0}
 [data-theme=xp] .tags li,[data-theme=xp] .badge{border-radius:2px;border-color:#7f9db9;background:#fff}
 [data-theme=xp] .stats div{border-radius:3px;background:#fff}

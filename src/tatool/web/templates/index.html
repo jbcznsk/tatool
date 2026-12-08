@@ -23,5 +23,7 @@
   </form>
   <p id="loading" class="htmx-indicator" role="status">Buscando…</p>
 </section>
-<section id="results" aria-live="polite"></section>
+<section id="results" aria-live="polite">
+  {% include "_suggestions.html" %}
+</section>
 {% endblock %}

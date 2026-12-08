@@ -1,0 +1,17 @@
+{% if suggestions %}
+<div class="suggestions">
+  <div class="suggestions-head">
+    <h2>Para começar, alguns TCCs do acervo</h2>
+    <button type="button" class="link" hx-get="/ui/sugestoes" hx-target="#results">Outras sugestões</button>
+  </div>
+  <ul class="cards">
+  {% for d in suggestions %}
+    <li class="card-doc">
+      <h3><a href="/documento/{{ d.doc_id }}">{{ d.title }}</a></h3>
+      <p class="meta">{% if d.year %}{{ d.year }} · {% endif %}{{ d.source }}</p>
+      {% if d.teaser %}<p class="teaser">{{ d.teaser }}</p>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</div>
+{% endif %}

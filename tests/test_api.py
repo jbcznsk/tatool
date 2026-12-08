@@ -17,6 +17,9 @@ class Repo:
     def stats(self):
         return {"documents": len(self.docs)}
 
+    def random(self, limit=6):
+        return [d for d in self.docs.values() if d.get("source")][:limit]
+
     def list_sources_and_years(self):
         return {"sources": ["s1", "s2"], "years": [2020, 2021]}
 
@@ -131,6 +134,14 @@ def test_pages(env):
     ok = c.post("/admin/run/ingest", data={"token": "tok"})
     assert "queued" in ok.text and runner.calls == [("ingest",)]
     assert c.get("/static/style.css").status_code == 200
+
+
+def test_home_suggestions(env):
+    c, _, _ = env
+    home = c.get("/").text
+    assert 'href="/documento/s1/a"' in home and "Evil" not in home
+    more = c.get("/ui/sugestoes").text
+    assert "Doc A" in more and "redes" in more
 
 
 def test_search_service_failure_is_503(tmp_path):
