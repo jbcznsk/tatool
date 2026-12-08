@@ -47,3 +47,6 @@ class SearchHit:
     score: float
     snippets: list[dict] = field(default_factory=list)  # {"text","page","type","score"}
     abstract: str | None = None  # recorte do resumo, centrado nos termos da consulta
+    authors: list[str] = field(default_factory=list)
+    advisors: list[str] = field(default_factory=list)
+    course: str | None = None

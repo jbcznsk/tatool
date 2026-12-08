@@ -18,9 +18,11 @@ from fastapi.staticfiles import StaticFiles
 
 from tatool.api.admin import AdminRunner, JobRegistry, StubAdminRunner
 from tatool.api.schemas import (
+    DocumentList,
     DocumentOut,
     JobAccepted,
     JobOut,
+    PersonOut,
     SearchHitOut,
     SearchResponse,
     SourcesResponse,
@@ -96,6 +98,11 @@ def to_document(doc: Any) -> DocumentOut:
         n_pages=field(doc, "n_pages"),
         status=field(doc, "status"),
         pdf_url=f"/api/documents/{doc_id}/pdf" if field(doc, "pdf_path") else None,
+        authors=list(field(doc, "authors") or []),
+        advisors=list(field(doc, "advisors") or []),
+        coadvisors=list(field(doc, "coadvisors") or []),
+        course=field(doc, "course"),
+        kind=field(doc, "kind"),
     )
 
 
@@ -147,14 +154,42 @@ def create_app(
         q: str = Query(..., min_length=1),
         year: int | None = None,
         source: str | None = None,
+        advisor: str | None = Query(None, description="Só TCCs orientados/coorientados por"),
         limit: int = Query(10, ge=1, le=50),
     ):
         try:
-            hits = deps.service.search(q, limit=limit, year=year, source=source)
+            hits = deps.service.search(q, limit=limit, year=year, source=source, advisor=advisor)
         except Exception as e:
             raise HTTPException(503, f"Busca indisponível: {e}") from e
         results = [SearchHitOut(**vars(h)) for h in hits]
         return SearchResponse(query=q, total=len(results), results=results)
+
+    @app.get("/api/documents", response_model=DocumentList)
+    def documents(
+        advisor: str | None = Query(None, description="Orientador ou coorientador (parte do nome)"),
+        author: str | None = None,
+        year: int | None = None,
+        source: str | None = None,
+        course: str | None = None,
+        limit: int = Query(50, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+    ):
+        """Busca estruturada, ex.: TCCs de 2018 orientados por Fulano."""
+        docs = deps.repo.find(
+            advisor=advisor, author=author, year=year, source=source, course=course,
+            limit=limit, offset=offset,
+        )
+        results = [to_document(d) for d in docs]
+        return DocumentList(total=len(results), results=results)
+
+    @app.get("/api/people", response_model=list[PersonOut])
+    def people(
+        role: str = Query("advisor", pattern="^(author|advisor|coadvisor)$"),
+        q: str | None = None,
+        limit: int = Query(20, ge=1, le=200),
+    ):
+        """Pessoas com número de TCCs, para autocompletar ou listar orientadores."""
+        return [PersonOut(**p) for p in deps.repo.list_people(role, q=q, limit=limit)]
 
     def get_doc(doc_id: str):
         doc = deps.repo.get(doc_id)

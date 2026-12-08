@@ -10,8 +10,13 @@ class VectorStore(Protocol):
         """meta: title, year, source (do documento). Ids determinísticos."""
 
     def search(
-        self, vector: list[float], limit: int, year: int | None = None, source: str | None = None
+        self,
+        vector: list[float],
+        limit: int,
+        year: int | None = None,
+        source: str | None = None,
+        doc_ids: list[str] | None = None,
     ) -> list[dict]:
-        """Retorna payloads + 'score' dos chunks mais próximos."""
+        """Retorna payloads + 'score' dos chunks mais próximos (opcionalmente só de doc_ids)."""
 
     def delete_document(self, doc_id: str) -> None: ...

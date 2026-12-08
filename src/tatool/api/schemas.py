@@ -16,6 +16,9 @@ class SearchHitOut(BaseModel):
     score: float
     snippets: list[Snippet] = Field(default_factory=list)
     abstract: str | None = None
+    authors: list[str] = Field(default_factory=list)
+    advisors: list[str] = Field(default_factory=list)
+    course: str | None = None
 
 
 class SearchResponse(BaseModel):
@@ -34,6 +37,21 @@ class DocumentOut(BaseModel):
     n_pages: int | None = None
     status: str | None = None
     pdf_url: str | None = None
+    authors: list[str] = Field(default_factory=list)
+    advisors: list[str] = Field(default_factory=list)
+    coadvisors: list[str] = Field(default_factory=list)
+    course: str | None = None
+    kind: str | None = None
+
+
+class DocumentList(BaseModel):
+    total: int  # quantos vieram nesta página
+    results: list[DocumentOut]
+
+
+class PersonOut(BaseModel):
+    name: str
+    documents: int
 
 
 class SourcesResponse(BaseModel):
