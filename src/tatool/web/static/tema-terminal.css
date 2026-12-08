@@ -72,3 +72,9 @@
 [data-theme=terminal] .msg{color:var(--muted)}
 [data-theme=terminal] footer.site{color:var(--muted);border-top:1px dashed var(--line)}
 [data-theme=terminal] footer.site::before{content:"EOF ·";margin-right:.5rem}
+[data-theme=terminal] .endpoint,[data-theme=terminal] .apidoc pre{background:none;border:1px solid var(--line);border-radius:0}
+[data-theme=terminal] .apidoc-toc{background:var(--bg)}
+[data-theme=terminal] .method{background:var(--fg);color:var(--bg);border-radius:0;text-shadow:none}
+[data-theme=terminal] .method-post{background:var(--amber)}
+[data-theme=terminal] .apidoc h2::before{content:"## ";color:var(--muted)}
+[data-theme=terminal] .apidoc>h1::before{content:"$ man ";color:var(--amber)}

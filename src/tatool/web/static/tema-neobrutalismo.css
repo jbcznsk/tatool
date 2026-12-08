@@ -58,3 +58,9 @@
 [data-theme=neobrutalismo] .msg{color:#000;font-weight:700}
 
 [data-theme=neobrutalismo] footer.site{border-top:var(--b);color:#000;font-weight:700;text-transform:uppercase;font-size:.8rem;margin-top:2rem}
+[data-theme=neobrutalismo] .endpoint{border:var(--b);border-radius:0;box-shadow:6px 6px 0 #000;background:#fff}
+[data-theme=neobrutalismo] .apidoc pre{border:var(--b);border-radius:0;background:var(--yellow)}
+[data-theme=neobrutalismo] .apidoc-toc{background:var(--bg);border-bottom:var(--b)}
+[data-theme=neobrutalismo] .method{border:2px solid #000;border-radius:0;background:var(--green);color:#000}
+[data-theme=neobrutalismo] .method-post{background:var(--pink)}
+[data-theme=neobrutalismo] .apidoc h1{font-family:"Archivo Black",sans-serif;text-transform:uppercase}

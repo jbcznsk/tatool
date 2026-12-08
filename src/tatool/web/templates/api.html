@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}API{% endblock %}
+{% block content %}
+<article class="apidoc">
+  <h1>API</h1>
+  <p>Tudo o que o site faz também está disponível em JSON, sem cadastro nem chave (só a parte de
+    administração pede token). Endereço base: <code>{{ base }}</code>.</p>
+  <p class="apidoc-links">
+    <a href="/docs">Testar no navegador (Swagger)</a>
+    <a href="/redoc">Referência completa (ReDoc)</a>
+    <a href="/openapi.json">Especificação OpenAPI</a>
+  </p>
+  <nav class="apidoc-toc" aria-label="Seções da API">
+    {% for g in groups %}<a href="#{{ g.tag|lower }}">{{ g.tag }}</a>{% endfor %}
+  </nav>
+
+  {% for g in groups %}
+  <section id="{{ g.tag|lower }}">
+    <h2>{{ g.tag }}</h2>
+    {% for r in g.routes %}
+    <div class="endpoint">
+      <h3><span class="method method-{{ r.method|lower }}">{{ r.method }}</span> <code>{{ r.path }}</code></h3>
+      <p class="summary">{{ r.summary }}</p>
+      {% if r.description %}<p>{{ r.description }}</p>{% endif %}
+
+      {% if r.params %}
+      <table class="params">
+        <thead><tr><th>Parâmetro</th><th>Tipo</th><th>Descrição</th></tr></thead>
+        <tbody>
+        {% for p in r.params %}
+          <tr>
+            <td><code>{{ p.name }}</code>{% if p.required %} <span class="req">obrigatório</span>{% endif %}</td>
+            <td>{{ p.type }}{% if p.default is not none %}<br><span class="dflt">padrão: {{ p.default }}</span>{% endif %}</td>
+            <td>{{ p.description }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+
+      {% if r.fields %}
+      <details>
+        <summary>Resposta: {{ r.response }}</summary>
+        <ul class="fields">
+        {% for f in r.fields %}<li class="depth-{{ f.depth }}"><code>{{ f.name }}</code> <span>{{ f.type }}</span></li>{% endfor %}
+        </ul>
+      </details>
+      {% endif %}
+
+      {% if r.example %}
+      <p class="example-label">Exemplo</p>
+      <pre><code>{{ r.curl }}</code></pre>
+      {% if r.method == "GET" %}<p><a href="{{ r.example_href }}" target="_blank" rel="noopener">Abrir este exemplo ↗</a></p>{% endif %}
+      {% elif r.admin %}
+      <pre><code>curl -X {{ r.method }} -H "Authorization: Bearer SEU_TOKEN" "{{ base }}{{ r.path }}"</code></pre>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endfor %}
+</article>
+{% endblock %}

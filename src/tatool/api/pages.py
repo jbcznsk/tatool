@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter, BackgroundTasks, Form, Query, Request
 from fastapi.responses import HTMLResponse
@@ -14,6 +15,7 @@ from tatool.search.snippets import excerpt, highlight
 LIST_LIMIT = 100  # TCCs mostrados quando só o orientador é informado
 SUGGESTIONS = 6
 TEASER_CHARS = 240
+API_TAGS = ["Busca", "Documentos", "Pessoas", "Acervo", "Serviço", "Administração"]
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "web" / "templates"
 
 
@@ -22,6 +24,86 @@ def _int_or_none(v: str | None) -> int | None:
         return int(v) if v not in (None, "") else None
     except ValueError:
         return None
+
+
+def _schema_type(sch: dict, schemas: dict) -> str:
+    """Descreve o tipo de um schema OpenAPI em poucas palavras (ex.: 'lista de texto')."""
+    if "$ref" in sch:
+        return sch["$ref"].rsplit("/", 1)[-1]
+    if "anyOf" in sch:
+        kinds = [_schema_type(x, schemas) for x in sch["anyOf"] if x.get("type") != "null"]
+        return " ou ".join(kinds) or "nulo"
+    names = {"string": "texto", "integer": "inteiro", "number": "número", "boolean": "sim/não",
+             "object": "objeto"}
+    if sch.get("type") == "array":
+        return "lista de " + _schema_type(sch.get("items", {}), schemas)
+    return names.get(sch.get("type", ""), sch.get("type", "qualquer"))
+
+
+def _fields(name: str, schemas: dict, depth: int = 0) -> list[dict]:
+    """Campos de um schema (e dos objetos dentro dele, um nível abaixo)."""
+    out = []
+    for field_name, sch in schemas.get(name, {}).get("properties", {}).items():
+        out.append({"name": field_name, "type": _schema_type(sch, schemas), "depth": depth})
+        ref = sch.get("$ref") or sch.get("items", {}).get("$ref")
+        if ref and depth == 0:
+            out += _fields(ref.rsplit("/", 1)[-1], schemas, depth + 1)
+    return out
+
+
+def curl_example(base: str, example: str) -> str:
+    """curl legível: parâmetros com --data-urlencode em vez de %C3%A7 no endereço."""
+    path, _, query = example.partition("?")
+    parts = [f'curl -G "{base}{path}"']
+    for pair in filter(None, query.split("&")):
+        parts.append(f'--data-urlencode "{pair}"')
+    return " \\\n  ".join(parts) if len(parts) > 1 else f'curl "{base}{path}"'
+
+
+def api_reference(spec: dict, sample_doc_id: str | None) -> list[dict]:
+    """Agrupa as rotas da especificação OpenAPI por tag, já prontas para o template."""
+    schemas = spec.get("components", {}).get("schemas", {})
+    groups: dict[str, list[dict]] = {t: [] for t in API_TAGS}
+    for path, ops in spec.get("paths", {}).items():
+        for method, op in ops.items():
+            params = [
+                {
+                    "name": prm["name"],
+                    "where": {"query": "consulta", "path": "caminho", "header": "cabeçalho"}.get(
+                        prm["in"], prm["in"]
+                    ),
+                    "required": prm.get("required", False),
+                    "type": _schema_type(prm.get("schema", {}), schemas),
+                    "default": prm.get("schema", {}).get("default"),
+                    "description": prm.get("description") or prm.get("schema", {}).get(
+                        "description", ""
+                    ),
+                }
+                for prm in op.get("parameters", [])
+                if prm["name"] != "authorization"
+            ]
+            example = op.get("x-exemplo")
+            if example is None and "x-exemplo-doc" in op and sample_doc_id:
+                example = f"/api/documents/{sample_doc_id}{op['x-exemplo-doc']}"
+            resp = op.get("responses", {})
+            ok = resp.get("200") or resp.get("202") or {}
+            sch = ok.get("content", {}).get("application/json", {}).get("schema", {})
+            ref = sch.get("$ref") or sch.get("items", {}).get("$ref")
+            groups.setdefault((op.get("tags") or ["Outros"])[0], []).append(
+                {
+                    "method": method.upper(),
+                    "path": path,
+                    "summary": op.get("summary", ""),
+                    "description": op.get("description", ""),
+                    "params": params,
+                    "example": example,
+                    "example_href": quote(example, safe="/?=&:") if example else None,
+                    "admin": "Administração" in (op.get("tags") or []),
+                    "response": _schema_type(sch, schemas) if sch else None,
+                    "fields": _fields(ref.rsplit("/", 1)[-1], schemas) if ref else [],
+                }
+            )
+    return [{"tag": t, "routes": r} for t, r in groups.items() if r]
 
 
 def build_router(deps, require_admin_token: Callable[[str | None], bool]) -> APIRouter:
@@ -60,6 +142,21 @@ def build_router(deps, require_admin_token: Callable[[str | None], bool]) -> API
         return templates.TemplateResponse(
             request, "_suggestions.html", {"suggestions": suggestions()}
         )
+
+    @router.get("/api", response_class=HTMLResponse)
+    def api_docs(request: Request):
+        try:
+            sample = deps.repo.random(1)
+        except Exception:  # noqa: BLE001
+            sample = []
+        groups = api_reference(request.app.openapi(), sample[0]["doc_id"] if sample else None)
+        # Atrás do Caddy o app recebe http; o esquema real vem em X-Forwarded-Proto.
+        scheme = request.headers.get("x-forwarded-proto", request.url.scheme)
+        base = f"{scheme}://{request.headers.get('host', request.url.netloc)}"
+        for g in groups:
+            for r in g["routes"]:
+                r["curl"] = curl_example(base, r["example"]) if r["example"] else None
+        return templates.TemplateResponse(request, "api.html", {"groups": groups, "base": base})
 
     @router.get("/ui/results", response_class=HTMLResponse)
     def results(

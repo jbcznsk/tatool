@@ -38,3 +38,6 @@
 
 [data-theme=sustentavel] footer.site{border-top:1px solid var(--line);margin-top:2rem}
 [data-theme=sustentavel] footer.site::after{content:"Tema leve: fontes do sistema, sem imagens, sombras ou animações."}
+[data-theme=sustentavel] .endpoint{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:1rem 0}
+[data-theme=sustentavel] .apidoc pre{background:var(--soft);border:0;border-radius:0}
+[data-theme=sustentavel] .method{background:none;color:var(--accent);border:1px solid var(--accent);border-radius:.2rem}

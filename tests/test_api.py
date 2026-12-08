@@ -235,3 +235,22 @@ def test_integration_real_modules(tmp_path):
     assert c.get("/api/sources").json()["counts"] == {"s": 1}
     assert "Redes neurais" in c.get("/documento/s/1").text
     assert "total" in c.get("/admin").text
+
+
+def test_api_docs_page(env):
+    c, _, _ = env
+    page = c.get("/api")
+    assert page.status_code == 200
+    html = page.text
+    for text in ("Busca TCCs pelo assunto", "/api/search", "Documentos", "Administração",
+                 "obrigatório", "Authorization: Bearer", 'href="/docs"', 'href="/api"'):
+        assert text in html, text
+    # exemplo clicável com a consulta codificada e um documento real nos exemplos por id
+    assert "/api/search?q=detec%C3%A7%C3%A3o%20de%20fraude" in html
+    assert "/api/documents/s1/" in html
+    from html import unescape
+
+    assert '--data-urlencode "q=detecção de fraude em transações"' in unescape(html)
+    proxied = c.get("/api", headers={"x-forwarded-proto": "https", "host": "tatool.exemplo"}).text
+    assert 'curl -G "https://tatool.exemplo/api/search"' in unescape(proxied)
+    assert c.get("/openapi.json").json()["paths"]["/api/search"]["get"]["tags"] == ["Busca"]

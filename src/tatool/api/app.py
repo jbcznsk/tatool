@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Path as PathParam
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -132,7 +133,11 @@ def create_app(
 ) -> FastAPI:
     settings = settings or get_settings()
     deps = Deps(settings, service, repo, admin_runner)
-    app = FastAPI(title="TATool", description="Busca semântica em TCCs")
+    app = FastAPI(
+        title="TATool",
+        description="Busca semântica em TCCs. Documentação: /api (página) e /docs (interativa).",
+        version="0.1",
+    )
     app.state.deps = deps
 
     def require_admin(authorization: str | None = Header(default=None)) -> None:
@@ -145,17 +150,27 @@ def create_app(
         if not secrets.compare_digest(supplied.encode(), token.encode()):
             raise HTTPException(401, "Token inválido", headers={"WWW-Authenticate": "Bearer"})
 
-    @app.get("/health")
+    @app.get("/health", tags=["Serviço"], summary="Verifica se o serviço está no ar",
+             openapi_extra={"x-exemplo": "/health"})
     def health():
         return {"status": "ok"}
 
-    @app.get("/api/search", response_model=SearchResponse)
+    @app.get(
+        "/api/search", response_model=SearchResponse, tags=["Busca"],
+        summary="Busca TCCs pelo assunto",
+        description="Busca semântica: a consulta em linguagem natural é comparada com trechos dos "
+        "TCCs pelo significado, não só pelas palavras. Cada resultado traz o resumo e até dois "
+        "trechos recortados em torno dos termos da consulta.",
+        openapi_extra={"x-exemplo": "/api/search?q=detecção de fraude em transações&limit=3"},
+    )
     def search(
-        q: str = Query(..., min_length=1),
-        year: int | None = None,
-        source: str | None = None,
-        advisor: str | None = Query(None, description="Só TCCs orientados/coorientados por"),
-        limit: int = Query(10, ge=1, le=50),
+        q: str = Query(..., min_length=1, description="O que você procura, em linguagem natural"),
+        year: int | None = Query(None, description="Só TCCs deste ano"),
+        source: str | None = Query(None, description="Só desta fonte (veja /api/sources)"),
+        advisor: str | None = Query(
+            None, description="Só TCCs orientados ou coorientados por esta pessoa (parte do nome)"
+        ),
+        limit: int = Query(10, ge=1, le=50, description="Máximo de TCCs no resultado"),
     ):
         try:
             hits = deps.service.search(q, limit=limit, year=year, source=source, advisor=advisor)
@@ -164,17 +179,22 @@ def create_app(
         results = [SearchHitOut(**vars(h)) for h in hits]
         return SearchResponse(query=q, total=len(results), results=results)
 
-    @app.get("/api/documents", response_model=DocumentList)
+    @app.get(
+        "/api/documents", response_model=DocumentList, tags=["Documentos"],
+        summary="Lista TCCs por orientador, autor, ano, fonte ou curso",
+        description="Busca estruturada, sem assunto. Ex.: TCCs de 2018 orientados por Fulano. "
+        "Nomes casam palavra a palavra, em qualquer ordem e sem acento. Mais recentes primeiro.",
+        openapi_extra={"x-exemplo": "/api/documents?advisor=zanata&limit=5"},
+    )
     def documents(
         advisor: str | None = Query(None, description="Orientador ou coorientador (parte do nome)"),
-        author: str | None = None,
-        year: int | None = None,
-        source: str | None = None,
-        course: str | None = None,
-        limit: int = Query(50, ge=1, le=500),
-        offset: int = Query(0, ge=0),
+        author: str | None = Query(None, description="Autor (parte do nome)"),
+        year: int | None = Query(None, description="Ano"),
+        source: str | None = Query(None, description="Fonte (veja /api/sources)"),
+        course: str | None = Query(None, description="Curso (parte do nome)"),
+        limit: int = Query(50, ge=1, le=500, description="Máximo por página"),
+        offset: int = Query(0, ge=0, description="Quantos pular (paginação)"),
     ):
-        """Busca estruturada, ex.: TCCs de 2018 orientados por Fulano."""
         docs = deps.repo.find(
             advisor=advisor, author=author, year=year, source=source, course=course,
             limit=limit, offset=offset,
@@ -182,13 +202,21 @@ def create_app(
         results = [to_document(d) for d in docs]
         return DocumentList(total=len(results), results=results)
 
-    @app.get("/api/people", response_model=list[PersonOut])
+    @app.get(
+        "/api/people", response_model=list[PersonOut], tags=["Pessoas"],
+        summary="Lista orientadores, coorientadores ou autores",
+        description="Pessoas com o número de TCCs de cada uma, da que tem mais para a que tem "
+        "menos. Útil para autocompletar nomes.",
+        openapi_extra={"x-exemplo": "/api/people?q=vieira&limit=5"},
+    )
     def people(
-        role: str = Query("advisor", pattern="^(author|advisor|coadvisor)$"),
-        q: str | None = None,
-        limit: int = Query(20, ge=1, le=200),
+        role: str = Query(
+            "advisor", pattern="^(author|advisor|coadvisor)$",
+            description="advisor (orientação), coadvisor (coorientação) ou author (autoria)",
+        ),
+        q: str | None = Query(None, description="Parte do nome"),
+        limit: int = Query(20, ge=1, le=200, description="Máximo de pessoas"),
     ):
-        """Pessoas com número de TCCs, para autocompletar ou listar orientadores."""
         return [PersonOut(**p) for p in deps.repo.list_people(role, q=q, limit=limit)]
 
     def get_doc(doc_id: str):
@@ -198,8 +226,14 @@ def create_app(
         return doc
 
     # Rotas com sufixo antes da genérica {doc_id:path}.
-    @app.get("/api/documents/{doc_id:path}/pdf")
-    def document_pdf(doc_id: str):
+    @app.get(
+        "/api/documents/{doc_id:path}/pdf", tags=["Documentos"], summary="PDF do TCC",
+        description="Devolve o PDF para abrir no navegador. 404 se o PDF ainda não foi baixado.",
+        openapi_extra={"x-exemplo-doc": "/pdf"},
+    )
+    def document_pdf(
+        doc_id: str = PathParam(description="Identificador do TCC, ex.: ufpr_datascience/1884/98932"),
+    ):
         path = resolve_pdf(settings, get_doc(doc_id))
         if path is None:
             raise HTTPException(404, "PDF não encontrado")
@@ -210,8 +244,16 @@ def create_app(
             filename=path.name,
         )
 
-    @app.get("/api/documents/{doc_id:path}/similar", response_model=list[SearchHitOut])
-    def document_similar(doc_id: str, limit: int = Query(5, ge=1, le=20)):
+    @app.get(
+        "/api/documents/{doc_id:path}/similar", response_model=list[SearchHitOut],
+        tags=["Documentos"], summary="TCCs semelhantes a um TCC",
+        description="Compara o resumo do TCC com os demais e devolve os mais parecidos.",
+        openapi_extra={"x-exemplo-doc": "/similar?limit=3"},
+    )
+    def document_similar(
+        doc_id: str = PathParam(description="Identificador do TCC"),
+        limit: int = Query(5, ge=1, le=20, description="Máximo de TCCs"),
+    ):
         get_doc(doc_id)
         try:
             hits = deps.service.similar_documents(doc_id, limit=limit)
@@ -219,11 +261,21 @@ def create_app(
             raise HTTPException(503, f"Busca indisponível: {e}") from e
         return [SearchHitOut(**vars(h)) for h in hits]
 
-    @app.get("/api/documents/{doc_id:path}", response_model=DocumentOut)
-    def document(doc_id: str):
+    @app.get(
+        "/api/documents/{doc_id:path}", response_model=DocumentOut, tags=["Documentos"],
+        summary="Dados de um TCC",
+        description="Título, ano, curso, resumo, palavras-chave, autoria, orientação e link do PDF.",
+        openapi_extra={"x-exemplo-doc": ""},
+    )
+    def document(doc_id: str = PathParam(description="Identificador do TCC")):
         return to_document(get_doc(doc_id))
 
-    @app.get("/api/sources", response_model=SourcesResponse)
+    @app.get(
+        "/api/sources", response_model=SourcesResponse, tags=["Acervo"],
+        summary="Fontes e anos disponíveis",
+        description="Fontes de TCCs (com quantos documentos cada uma tem) e anos presentes.",
+        openapi_extra={"x-exemplo": "/api/sources"},
+    )
     def sources():
         names, years, counts = normalize_sources(deps.repo.list_sources_and_years())
         if not counts:
@@ -234,7 +286,11 @@ def create_app(
                 pass
         return SourcesResponse(sources=names, years=years, counts=counts)
 
-    @app.get("/api/stats")
+    @app.get(
+        "/api/stats", tags=["Acervo"], summary="Estatísticas do acervo",
+        description="Totais por situação (indexado, pendente, com falha), por fonte e por ano.",
+        openapi_extra={"x-exemplo": "/api/stats"},
+    )
     def stats():
         return deps.repo.stats()
 
@@ -243,6 +299,8 @@ def create_app(
         response_model=JobAccepted,
         status_code=202,
         dependencies=[Depends(require_admin)],
+        tags=["Administração"], summary="Baixa PDFs de uma fonte (em segundo plano)",
+        description="Exige o cabeçalho Authorization: Bearer <token de administração>.",
     )
     def admin_download(bg: BackgroundTasks, source: str | None = None):
         job = deps.jobs.create("download", source=source)
@@ -254,13 +312,19 @@ def create_app(
         response_model=JobAccepted,
         status_code=202,
         dependencies=[Depends(require_admin)],
+        tags=["Administração"], summary="Indexa os PDFs baixados (em segundo plano)",
+        description="Exige o cabeçalho Authorization: Bearer <token de administração>.",
     )
     def admin_ingest(bg: BackgroundTasks):
         job = deps.jobs.create("ingest")
         bg.add_task(deps.jobs.run, job)
         return JobAccepted(job=JobOut(**job.as_dict()))
 
-    @app.get("/api/admin/jobs", response_model=list[JobOut], dependencies=[Depends(require_admin)])
+    @app.get(
+        "/api/admin/jobs", response_model=list[JobOut], dependencies=[Depends(require_admin)],
+        tags=["Administração"], summary="Tarefas de administração e seu andamento",
+        description="Exige o cabeçalho Authorization: Bearer <token de administração>.",
+    )
     def admin_jobs():
         return [JobOut(**j.as_dict()) for j in deps.jobs.list()]
 
