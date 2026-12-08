@@ -10,10 +10,10 @@ padrão nestas fontes (`verify_tls=False`). Só use essa exceção para este hos
 import logging
 import re
 import time
-from datetime import datetime
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 from collections.abc import Iterable
+from datetime import datetime
 from html import unescape
 from pathlib import Path
 from urllib.parse import urljoin
