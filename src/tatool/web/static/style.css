@@ -33,3 +33,10 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.4rem;bo
 .theme-toggle{margin-left:1rem;padding:.2rem .7rem;font-size:.85rem;background:transparent;color:var(--fg);border:1px solid var(--line)}
 .win-controls{display:none}
 @media (max-width:480px){nav a{margin:0 .5rem 0 0}}
+.suggestions-head{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.suggestions-head h2{font-size:1.1rem;margin:.5rem 0}
+button.link{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit}
+.cards{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(16rem,1fr));gap:.75rem}
+.card-doc{background:var(--card);border:1px solid var(--line);border-radius:.6rem;padding:1rem}
+.card-doc h3{font-size:1rem;margin:0 0 .2rem;line-height:1.3}
+.teaser{font-size:.9rem;margin:.4rem 0 0}

@@ -46,3 +46,12 @@ def test_list_stats(repo):
     assert st["total"] == 3 and st["by_status"] == {"ingested": 2, "pending": 1}
     assert st["by_source"] == {"s1": 2, "s2": 1} and st["by_year"] == {2019: 1, 2020: 2}
     assert repo.list_sources_and_years() == {"sources": ["s1", "s2"], "years": [2020, 2019]}
+
+
+def test_random_only_ingested(repo):
+    for i in range(5):
+        repo.upsert_document(f"s/{i}", source="s", title=f"T{i}", status="ingested")
+    repo.upsert_document("s/x", source="s", title="Falhou", status="failed")
+    got = repo.random(3)
+    assert len(got) == 3 and all(d["status"] == "ingested" for d in got)
+    assert {d["doc_id"] for d in repo.random(10)} == {f"s/{i}" for i in range(5)}

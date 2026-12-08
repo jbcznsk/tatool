@@ -110,6 +110,15 @@ class DocumentRepo:
         rows = self._conn.execute(sql, (*params, limit, offset)).fetchall()
         return [self._row(r) for r in rows]
 
+    def random(self, limit: int = 6) -> "list[dict]":
+        """Documentos indexados sorteados, para sugestões na página inicial."""
+        rows = self._conn.execute(
+            "SELECT * FROM documents WHERE status='ingested' AND title IS NOT NULL "
+            "ORDER BY RANDOM() LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [self._row(r) for r in rows]
+
     def set_status(self, doc_id: str, status: str, error: str | None = None) -> None:
         if status not in STATUSES:
             raise ValueError(f"status inválido: {status}")
