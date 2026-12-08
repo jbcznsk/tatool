@@ -2,11 +2,12 @@ from collections.abc import Callable
 
 from tatool.sources.base import Source
 from tatool.sources.ufpr_bcc import UfprBccSource
-from tatool.sources.ufpr_datascience import UfprDataScienceSource
+from tatool.sources.ufpr_dspace import UfprDataScienceSource, UfprGraduacaoSource
 
 _SOURCES: dict[str, Callable[[], Source]] = {
     UfprBccSource.name: UfprBccSource,
     UfprDataScienceSource.name: UfprDataScienceSource,
+    UfprGraduacaoSource.name: UfprGraduacaoSource,
 }
 
 

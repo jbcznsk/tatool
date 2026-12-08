@@ -1,7 +1,7 @@
 """Operações de alto nível (download/ingest) usadas pela CLI e pela área admin."""
 from tatool.config import Settings, get_settings
 from tatool.embeddings import get_embedder
-from tatool.ingest.pipeline import ingest_documents
+from tatool.ingest.pipeline import ingest_documents, record_metadata
 from tatool.metadata.repo import DocumentRepo
 from tatool.sources.registry import get_source, list_sources
 from tatool.store import get_store
@@ -25,12 +25,27 @@ def run_download(source: str, settings: Settings, limit: int | None = None, echo
     return ok, failed
 
 
+def run_metadata(source: str, settings: Settings, progress=None) -> int:
+    """Grava só os metadados da fonte no SQLite (sem baixar PDFs). Retorna quantos."""
+    repo = DocumentRepo(settings.sqlite_path)
+    n = 0
+    try:
+        for ref in get_source(source).list_documents():
+            record_metadata(repo, ref)
+            n += 1
+            if progress and n % 500 == 0:
+                progress(n)
+    finally:
+        repo.close()
+    return n
+
+
 def run_ingest(settings: Settings, source: str | None = None, force: bool = False,
                limit: int | None = None, progress=None, embedder=None) -> dict[str, int]:
     embedder = embedder or get_embedder(settings)
     store = get_store(settings)
     repo = DocumentRepo(settings.sqlite_path)
-    total = {"ingested": 0, "skipped": 0, "failed": 0}
+    total = {"ingested": 0, "skipped": 0, "failed": 0, "missing": 0}
     for name in [source] if source else list_sources():
         src = get_source(name)
         counts = ingest_documents(

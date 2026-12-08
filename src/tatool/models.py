@@ -13,6 +13,10 @@ class DocRef:
     abstract: str | None = None  # metadados da fonte, quando disponíveis (preferidos ao do PDF)
     keywords: tuple[str, ...] = ()
     authors: tuple[str, ...] = ()
+    advisors: tuple[str, ...] = ()
+    coadvisors: tuple[str, ...] = ()
+    course: str | None = None  # ex.: "Direito", "Data Science e Big Data"
+    kind: str | None = None  # tipo na fonte, ex.: "TCC Graduação Digital"
 
 
 @dataclass

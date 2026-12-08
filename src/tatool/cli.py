@@ -41,6 +41,22 @@ def download(
 
 
 @app.command()
+def metadata(
+    source: str = typer.Option(..., "--source", "-s", help="Fonte de documentos"),
+) -> None:
+    """Grava só os metadados (título, ano, autores, orientadores, curso), sem baixar PDFs."""
+    from tatool.runner import run_metadata
+
+    if source not in list_sources():
+        typer.echo(
+            f"Fonte desconhecida: {source}. Disponíveis: {', '.join(list_sources())}", err=True
+        )
+        raise typer.Exit(2)
+    n = run_metadata(source, get_settings(), lambda n: typer.echo(f"{n} registros..."))
+    typer.echo(f"{n} registros gravados")
+
+
+@app.command()
 def ingest(
     source: str | None = typer.Option(None, "--source", "-s", help="Fonte (padrão: todas)"),
     force: bool = typer.Option(False, "--force", help="Reprocessa mesmo se já ingerido"),
@@ -50,7 +66,8 @@ def ingest(
     from tatool.runner import run_ingest
 
     def progress(doc_id: str, status: str) -> None:
-        typer.echo(f"[{status}] {doc_id}")
+        if status != "missing":  # PDFs ainda não baixados não poluem a saída
+            typer.echo(f"[{status}] {doc_id}")
 
     counts = run_ingest(get_settings(), source, force, limit, progress)
     typer.echo(str(counts))

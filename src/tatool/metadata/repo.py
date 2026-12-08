@@ -1,12 +1,14 @@
 """Repositório SQLite de documentos (ingestão incremental)."""
 
 import json
+import re
 import sqlite3
+import unicodedata
 from datetime import UTC, datetime
 from pathlib import Path
 
 STATUSES = ("pending", "ingested", "failed")
-_FILTER_COLS = ("source", "year", "status")
+_FILTER_COLS = ("source", "year", "status", "course")
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
@@ -27,11 +29,31 @@ CREATE TABLE IF NOT EXISTS documents (
 CREATE INDEX IF NOT EXISTS idx_documents_source ON documents(source);
 CREATE INDEX IF NOT EXISTS idx_documents_year ON documents(year);
 CREATE INDEX IF NOT EXISTS idx_documents_status ON documents(status);
+CREATE TABLE IF NOT EXISTS document_people (
+  doc_id TEXT NOT NULL REFERENCES documents(doc_id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK (role IN ('author','advisor','coadvisor')),
+  name TEXT NOT NULL,
+  name_key TEXT NOT NULL,
+  pos INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (doc_id, role, name_key)
+);
+CREATE INDEX IF NOT EXISTS idx_people_key ON document_people(role, name_key);
 """
+# Colunas adicionadas depois da primeira versão (bases antigas ganham via ALTER TABLE).
+_LATE_COLUMNS = {"course": "TEXT", "kind": "TEXT"}
+ROLES = ("author", "advisor", "coadvisor")
+_PEOPLE_KEYS = {"author": "authors", "advisor": "advisors", "coadvisor": "coadvisors"}
+
+
+def name_key(name: str) -> str:
+    """Chave para comparar nomes: sem acento, minúsculas, espaços simples."""
+    folded = unicodedata.normalize("NFKD", name)
+    folded = "".join(c for c in folded if not unicodedata.combining(c))
+    return " ".join(re.sub(r"[^a-z ]", " ", folded.lower()).split())
 
 _UPSERT_FIELDS = (
     "source", "title", "year", "pdf_path", "pdf_sha256", "status", "error",
-    "abstract", "keywords", "n_pages",
+    "abstract", "keywords", "n_pages", "course", "kind",
 )  # fmt: skip
 
 
@@ -47,6 +69,11 @@ class DocumentRepo:
         self._conn = sqlite3.connect(self.path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._conn.executescript(_SCHEMA)
+        have = {r[1] for r in self._conn.execute("PRAGMA table_info(documents)")}
+        for col, typ in _LATE_COLUMNS.items():
+            if col not in have:
+                self._conn.execute(f"ALTER TABLE documents ADD COLUMN {col} {typ}")
+        self._conn.execute("CREATE INDEX IF NOT EXISTS idx_documents_course ON documents(course)")
         self._conn.commit()
 
     def close(self) -> None:
@@ -91,9 +118,93 @@ class DocumentRepo:
         self._conn.commit()
 
     def get(self, doc_id: str) -> dict | None:
-        return self._row(
+        doc = self._row(
             self._conn.execute("SELECT * FROM documents WHERE doc_id=?", (doc_id,)).fetchone()
         )
+        if doc is not None:
+            doc.update(self.people(doc_id))
+        return doc
+
+    def set_people(self, doc_id: str, **by_role) -> None:
+        """Substitui as pessoas de um documento. Ex.: set_people(id, authors=[...], advisors=[...])."""
+        roles = {r: by_role.get(k) for r, k in _PEOPLE_KEYS.items() if by_role.get(k) is not None}
+        for role, names in roles.items():
+            self._conn.execute(
+                "DELETE FROM document_people WHERE doc_id=? AND role=?", (doc_id, role)
+            )
+            for pos, name in enumerate(names):
+                key = name_key(name)
+                if key:
+                    self._conn.execute(
+                        "INSERT OR IGNORE INTO document_people VALUES (?,?,?,?,?)",
+                        (doc_id, role, name, key, pos),
+                    )
+        self._conn.commit()
+
+    def people(self, doc_id: str) -> dict[str, list[str]]:
+        out: dict[str, list[str]] = {k: [] for k in _PEOPLE_KEYS.values()}
+        rows = self._conn.execute(
+            "SELECT role, name FROM document_people WHERE doc_id=? ORDER BY role, pos", (doc_id,)
+        )
+        for role, name in rows:
+            out[_PEOPLE_KEYS[role]].append(name)
+        return out
+
+    def find(
+        self,
+        advisor: str | None = None,
+        author: str | None = None,
+        year: int | None = None,
+        source: str | None = None,
+        course: str | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> "list[dict]":
+        """Busca estruturada: 'TCCs de 2018 orientados por Fulano'. Nomes casam palavra a
+        palavra, em qualquer ordem e sem acento ('jose vieira' acha 'José Guilherme Silva
+        Vieira'); orientador inclui coorientador."""
+        where, params = [], []
+        for roles, value in ((("advisor", "coadvisor"), advisor), (("author",), author)):
+            words = name_key(value or "").split()
+            if words:
+                marks = ",".join("?" * len(roles))
+                likes = " AND ".join("name_key LIKE ?" for _ in words)
+                where.append(
+                    "doc_id IN (SELECT doc_id FROM document_people "
+                    f"WHERE role IN ({marks}) AND {likes})"
+                )
+                params += [*roles, *(f"%{w}%" for w in words)]
+        for col, value in (("year", year), ("source", source)):
+            if value is not None:
+                where.append(f"{col}=?")
+                params.append(value)
+        if course:
+            where.append("course LIKE ?")
+            params.append(f"%{course}%")
+        sql = "SELECT * FROM documents"
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        sql += " ORDER BY year DESC, title LIMIT ? OFFSET ?"
+        docs = [self._row(r) for r in self._conn.execute(sql, (*params, limit, offset))]
+        for d in docs:
+            d.update(self.people(d["doc_id"]))
+        return docs
+
+    def list_people(self, role: str = "advisor", q: str | None = None, limit: int = 50) -> "list[dict]":
+        """Pessoas com contagem de documentos, para listar/autocompletar orientadores."""
+        if role not in ROLES:
+            raise ValueError(f"papel inválido: {role}")
+        sql = (
+            "SELECT name_key, MIN(name) AS name, COUNT(DISTINCT doc_id) AS n "
+            "FROM document_people WHERE role=?"
+        )
+        params: list = [role]
+        for w in name_key(q or "").split():  # cada palavra em qualquer posição
+            sql += " AND name_key LIKE ?"
+            params.append(f"%{w}%")
+        sql += " GROUP BY name_key ORDER BY n DESC, name LIMIT ?"
+        rows = self._conn.execute(sql, (*params, limit)).fetchall()
+        return [{"name": r["name"], "documents": r["n"]} for r in rows]
 
     def list(self, filters: dict | None = None, limit: int = 50, offset: int = 0) -> list[dict]:
         where, params = [], []
