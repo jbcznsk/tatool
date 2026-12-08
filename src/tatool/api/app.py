@@ -8,7 +8,10 @@ Admin: as rotas /api/admin/* exigem `Authorization: Bearer <TATOOL_ADMIN_TOKEN>`
 Se `admin_token` não estiver definido, TODAS as rotas admin ficam desabilitadas (403).
 """
 
+import logging
 import secrets
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +31,7 @@ from tatool.api.schemas import (
 from tatool.config import Settings, get_settings
 from tatool.search.service import field
 
+log = logging.getLogger(__name__)
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 
@@ -39,6 +43,7 @@ class Deps:
         self._service = service
         self._repo = repo
         self.jobs = JobRegistry(admin_runner or StubAdminRunner())
+        self._lock = threading.Lock()  # o aquecimento e a 1ª busca não criam o serviço duas vezes
 
     @property
     def repo(self):
@@ -50,15 +55,26 @@ class Deps:
 
     @property
     def service(self):
-        if self._service is None:
-            from tatool.embeddings import get_embedder
-            from tatool.search.service import SearchService
-            from tatool.store.qdrant import QdrantStore
+        with self._lock:
+            if self._service is None:
+                from tatool.embeddings import get_embedder
+                from tatool.search.service import SearchService
+                from tatool.store.qdrant import QdrantStore
 
-            self._service = SearchService(
-                get_embedder(self.settings), QdrantStore(self.settings), self.repo
-            )
+                self._service = SearchService(
+                    get_embedder(self.settings), QdrantStore(self.settings), self.repo
+                )
         return self._service
+
+    def warm_up(self) -> None:
+        """Carrega modelo e índice e faz uma consulta de teste, para que a primeira busca de
+        verdade não espere ~15 s. Falhas só vão para o log: a busca tenta de novo quando pedida."""
+        start = time.monotonic()
+        try:
+            self.service.embedder.embed_query("aquecimento")
+            log.info("busca pronta em %.1f s", time.monotonic() - start)
+        except Exception as e:  # noqa: BLE001
+            log.warning("aquecimento da busca falhou: %s", e)
 
 
 def normalize_sources(raw: Any) -> tuple[list[str], list[int], dict[str, int]]:
