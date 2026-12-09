@@ -120,6 +120,8 @@ def to_document(doc: Any) -> DocumentOut:
         coadvisors=list(field(doc, "coadvisors") or []),
         course=field(doc, "course"),
         kind=field(doc, "kind"),
+        original_url=field(doc, "original_url"),
+        original_pdf_url=field(doc, "original_pdf_url"),
     )
 
 

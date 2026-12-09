@@ -112,3 +112,48 @@ def test_course_name_cleanup():
     assert course_name(["Curso de Ciências Biológicas)"]) == "Ciências Biológicas"
     assert course_name(["Curso de Graduação em", "Curso de Direito"]) == "Direito"
     assert course_name(["Monografia (graduação) - Universidade Federal do Paraná, Curso (graduação)"]) is None
+
+
+ORE = (
+    "<?xml version='1.0'?><OAI-PMH xmlns='http://www.openarchives.org/OAI/2.0/'><ListRecords>"
+    "<record><header><identifier>oai:acervodigital.ufpr.br:1884/7</identifier></header><metadata>"
+    "<atom:entry xmlns:atom='http://www.w3.org/2005/Atom'>"
+    "<atom:link rel='http://www.openarchives.org/ore/terms/aggregates' type='application/pdf'"
+    " href='https://acervodigital.ufpr.br/bitstream/1884/7/2/anexo.pdf'/>"
+    "<atom:link rel='http://www.openarchives.org/ore/terms/aggregates' type='application/pdf'"
+    " href='https://acervodigital.ufpr.br/bitstream/1884/7/1/R_G_FULANO%20DE%20TAL.pdf'/>"
+    "<atom:link rel='http://www.openarchives.org/ore/terms/aggregates' type='image/png'"
+    " href='https://acervodigital.ufpr.br/bitstream/1884/7/3/capa.png'/>"
+    "</atom:entry></metadata></record>"
+    "<record><header><identifier>oai:acervodigital.ufpr.br:1884/8</identifier></header>"
+    "<metadata/></record></ListRecords></OAI-PMH>"
+)
+
+
+def test_pdf_links_from_ore_use_the_working_url_form():
+    def ore(req):
+        assert "metadataPrefix=ore" in str(req.url)
+        return httpx.Response(200, content=ORE.encode())
+
+    src = UfprGraduacaoSource(client=httpx.Client(transport=httpx.MockTransport(ore)), delay=0)
+    assert src.pdf_links() == {
+        "ufpr_graduacao/1884/7": "https://acervodigital.ufpr.br/xmlui/bitstream/handle/1884/7/"
+        "R_G_FULANO%20DE%20TAL.pdf?sequence=1"
+    }
+
+
+def test_original_page_and_known_pdf_link(tmp_path):
+    from dataclasses import replace
+
+    src = make()
+    ref = next(iter(src.list_documents()))
+    assert ref.original_url == "https://acervodigital.ufpr.br/handle/1884/1"
+    seen = []
+
+    def direct(req):
+        seen.append(str(req.url))
+        return httpx.Response(200, content=b"%PDF-1.4 direto")
+
+    src = UfprDataScienceSource(client=httpx.Client(transport=httpx.MockTransport(direct)), delay=0)
+    path = src.download(replace(ref, original_pdf_url="https://x/direto.pdf"), tmp_path)
+    assert path.read_bytes() == b"%PDF-1.4 direto" and seen == ["https://x/direto.pdf"]

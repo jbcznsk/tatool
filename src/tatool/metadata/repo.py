@@ -40,7 +40,12 @@ CREATE TABLE IF NOT EXISTS document_people (
 CREATE INDEX IF NOT EXISTS idx_people_key ON document_people(role, name_key);
 """
 # Colunas adicionadas depois da primeira versão (bases antigas ganham via ALTER TABLE).
-_LATE_COLUMNS = {"course": "TEXT", "kind": "TEXT", "duplicate_of": "TEXT"}
+_LATE_COLUMNS = {
+    "course": "TEXT", "kind": "TEXT", "duplicate_of": "TEXT",
+    # Onde o TCC está na fonte: página do item e PDF direto (o PDF também fica na VPS; com o
+    # link guardado dá para passar a abrir direto da fonte no futuro).
+    "original_url": "TEXT", "original_pdf_url": "TEXT",
+}  # fmt: skip
 # Duplicatas (mesmo TCC em duas fontes ou duas vezes no acervo) ficam no banco, marcadas com
 # duplicate_of, mas somem de listagens, sugestões, filtros e do índice.
 _LIVE = "duplicate_of IS NULL"
@@ -56,7 +61,7 @@ def name_key(name: str) -> str:
 
 _UPSERT_FIELDS = (
     "source", "title", "year", "pdf_path", "pdf_sha256", "status", "error",
-    "abstract", "keywords", "n_pages", "course", "kind",
+    "abstract", "keywords", "n_pages", "course", "kind", "original_url", "original_pdf_url",
 )  # fmt: skip
 
 
@@ -344,6 +349,25 @@ class DocumentRepo:
                     (canon, dup, role, canon, role),
                 )
         self._conn.commit()
+
+    def set_original_pdf_urls(self, links: dict[str, str]) -> int:
+        """Grava os links diretos dos PDFs na fonte (só de documentos que já existem)."""
+        n = 0
+        for doc_id, url in links.items():
+            cur = self._conn.execute(
+                "UPDATE documents SET original_pdf_url=?, updated_at=? WHERE doc_id=? "
+                "AND original_pdf_url IS NOT ?",
+                (url, _now(), doc_id, url),
+            )
+            n += cur.rowcount
+        self._conn.commit()
+        return n
+
+    def original_pdf_urls(self) -> dict[str, str]:
+        rows = self._conn.execute(
+            "SELECT doc_id, original_pdf_url FROM documents WHERE original_pdf_url IS NOT NULL"
+        )
+        return dict(rows.fetchall())
 
     def duplicate_ids(self) -> set[str]:
         rows = self._conn.execute(f"SELECT doc_id FROM documents WHERE NOT ({_LIVE})")

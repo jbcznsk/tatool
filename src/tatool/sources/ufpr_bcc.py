@@ -60,6 +60,8 @@ class UfprBccSource:
                 year=year,
                 url=BASE_URL + quote(line),
                 filename=filename,
+                original_url=BASE_URL,  # a lista de TCCs do BCC
+                original_pdf_url=BASE_URL + quote(line),
             )
 
     def local_path(self, ref: DocRef, dest_dir: Path) -> Path:

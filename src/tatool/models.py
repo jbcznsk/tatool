@@ -17,6 +17,8 @@ class DocRef:
     coadvisors: tuple[str, ...] = ()
     course: str | None = None  # ex.: "Direito", "Data Science e Big Data"
     kind: str | None = None  # tipo na fonte, ex.: "TCC Graduação Digital"
+    original_url: str | None = None  # página do TCC na fonte ("Link para a página original")
+    original_pdf_url: str | None = None  # PDF direto na fonte (para servir de lá no futuro)
 
 
 @dataclass

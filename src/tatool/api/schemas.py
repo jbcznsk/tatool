@@ -42,6 +42,8 @@ class DocumentOut(BaseModel):
     coadvisors: list[str] = Field(default_factory=list)
     course: str | None = None
     kind: str | None = None
+    original_url: str | None = None  # página do TCC na fonte
+    original_pdf_url: str | None = None  # PDF direto na fonte
 
 
 class DocumentList(BaseModel):

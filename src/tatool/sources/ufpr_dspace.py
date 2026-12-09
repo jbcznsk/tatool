@@ -1,7 +1,8 @@
 """Fontes do Acervo Digital da UFPR (DSpace): metadados via OAI-PMH, PDF via página do item.
 
 Os metadados vêm no formato `dim`, que separa autor, orientador, coorientador, curso e resumo em
-campos próprios (o `oai_dc` mistura tudo em `contributor`/`description`).
+campos próprios (o `oai_dc` mistura tudo em `contributor`/`description`). O link direto de cada
+PDF vem do formato `ore` (pdf_links), sem abrir a página de cada item.
 
 O certificado do acervo está expirado/inválido; por isso a verificação TLS é desligada por
 padrão nestas fontes (`verify_tls=False`). Só use essa exceção para este host.
@@ -16,7 +17,7 @@ from collections.abc import Iterable
 from datetime import datetime
 from html import unescape
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 
@@ -28,10 +29,24 @@ log = logging.getLogger(__name__)
 
 OAI_URL = "https://www.acervodigital.ufpr.br/oai/request"
 ITEM_URL = "https://acervodigital.ufpr.br/handle/1884/{n}"
+PDF_URL = "https://acervodigital.ufpr.br/xmlui/bitstream/handle/1884/{n}/{name}?sequence={seq}"
 _NS = {
     "o": "http://www.openarchives.org/OAI/2.0/",
     "dim": "http://www.dspace.org/xmlns/dspace/dim",
+    "atom": "http://www.w3.org/2005/Atom",
 }
+_AGGREGATES = "http://www.openarchives.org/ore/terms/aggregates"
+# O `ore` aponta /bitstream/1884/N/SEQ/ARQUIVO, que dá 404 neste acervo; o que funciona é
+# /xmlui/bitstream/handle/1884/N/ARQUIVO?sequence=SEQ.
+_ORE_PDF_RE = re.compile(r"/bitstream/1884/(\d+)/(\d+)/([^/?#]+)$")
+
+
+def pdf_url_from_ore(href: str) -> str | None:
+    m = _ORE_PDF_RE.search(urlsplit(href).path)
+    if not m:
+        return None
+    n, seq, name = m.groups()
+    return PDF_URL.format(n=n, name=name, seq=seq)
 _PDF_META_RE = re.compile(r'<meta\s+name="citation_pdf_url"\s+content="([^"]+)"', re.IGNORECASE)
 _BITSTREAM_RE = re.compile(r'href="(/xmlui/bitstream/handle/[^"]+\.pdf[^"]*)"', re.IGNORECASE)
 _ABSTRACT_RE = re.compile(r"^\s*(resumo|abstract)\s*[:\-–]\s*", re.IGNORECASE)
@@ -131,15 +146,36 @@ class UfprDspaceSource:
         raise RuntimeError(f"requisição falhou: {url}") from last
 
     def list_documents(self) -> Iterable[DocRef]:
+        for rec in self._records("dim"):
+            ref = self._parse_record(rec)
+            if ref:
+                yield ref
+
+    def pdf_links(self) -> dict[str, str]:
+        """doc_id -> link direto do PDF no acervo (o primeiro PDF do item)."""
+        links: dict[str, str] = {}
+        for rec in self._records("ore"):
+            ident = rec.findtext(".//o:header/o:identifier", namespaces=_NS) or ""
+            m = re.search(r"1884/(\d+)$", ident)
+            if not m:
+                continue
+            pdfs = []
+            for link in rec.iter(f"{{{_NS['atom']}}}link"):
+                if link.get("rel") == _AGGREGATES and "pdf" in (link.get("type") or "").lower():
+                    url = pdf_url_from_ore(link.get("href") or "")
+                    if url:
+                        pdfs.append((int(re.search(r"sequence=(\d+)", url).group(1)), url))
+            if pdfs:
+                links[f"{self.name}/1884/{m.group(1)}"] = min(pdfs)[1]
+        return links
+
+    def _records(self, prefix: str) -> Iterable[ET.Element]:
         client = self._http()
         try:
-            params: dict = {"verb": "ListRecords", "metadataPrefix": "dim", "set": self.set_spec}
+            params: dict = {"verb": "ListRecords", "metadataPrefix": prefix, "set": self.set_spec}
             while True:
                 root = ET.fromstring(self._get(client, OAI_URL, params=params).content)
-                for rec in root.iterfind(".//o:record", _NS):
-                    ref = self._parse_record(rec)
-                    if ref:
-                        yield ref
+                yield from root.iterfind(".//o:record", _NS)
                 tok = root.find(".//o:resumptionToken", _NS)
                 if tok is None or not (tok.text or "").strip():
                     return
@@ -177,6 +213,7 @@ class UfprDspaceSource:
             year=year,
             url=ITEM_URL.format(n=n),
             filename=f"{n}.pdf",
+            original_url=ITEM_URL.format(n=n),
             abstract=abstract or None,
             keywords=tuple(f.get("subject", [])),
             authors=_unique(
@@ -202,6 +239,14 @@ class UfprDspaceSource:
         target.parent.mkdir(parents=True, exist_ok=True)
         client = self._http()
         try:
+            if ref.original_pdf_url:  # link já conhecido (pdf_links): baixa direto
+                resp = self._get(client, ref.original_pdf_url)
+                if resp.content.startswith(b"%PDF"):
+                    tmp = target.with_suffix(".part")
+                    tmp.write_bytes(resp.content)
+                    tmp.replace(target)
+                    time.sleep(self.delay)
+                    return target
             page = self._get(client, ref.url).text
             # O link da página funciona; citation_pdf_url costuma dar 404 neste acervo.
             m = _BITSTREAM_RE.search(page)

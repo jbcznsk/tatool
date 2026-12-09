@@ -42,7 +42,7 @@ def metadata(
             f"Fonte desconhecida: {source}. Disponíveis: {', '.join(list_sources())}", err=True
         )
         raise typer.Exit(2)
-    n, report = run_metadata(source, get_settings(), lambda n: typer.echo(f"{n} registros..."))
+    n, report = run_metadata(source, get_settings(), lambda n: typer.echo(f"{n} registros..." if isinstance(n, int) else n))
     typer.echo(f"{n} registros gravados")
     _echo_dedupe(report)
 

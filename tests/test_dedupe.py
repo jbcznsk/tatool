@@ -93,3 +93,21 @@ def test_duplicate_links_lead_to_the_kept_document(repo, tmp_path):
     assert r.status_code == 301 and r.headers["location"] == "/documento/g/1"
     assert c.get("/api/documents/g/2").json()["doc_id"] == "g/1"
     assert [d["doc_id"] for d in c.get("/api/documents").json()["results"]] == ["g/1"]
+
+
+def test_document_page_links_to_the_original(repo, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from tatool.api.app import create_app
+    from tatool.config import Settings
+
+    doc(repo, "g/1", "Com link", 2020, original_url="https://acervo/handle/1884/1",
+        original_pdf_url="https://acervo/x.pdf")
+    assert repo.set_original_pdf_urls({"g/1": "https://acervo/y.pdf", "nao/existe": "z"}) == 1
+    c = TestClient(create_app(settings=Settings(pdf_dir=tmp_path), service=object(), repo=repo))
+    html = c.get("/documento/g/1").text
+    assert "Link para a página original" in html and 'href="https://acervo/handle/1884/1"' in html
+    assert 'href="https://acervo/y.pdf"' in html  # PDF ainda não baixado: abre na fonte
+    api = c.get("/api/documents/g/1").json()
+    assert api["original_url"] == "https://acervo/handle/1884/1"
+    assert api["original_pdf_url"] == "https://acervo/y.pdf"

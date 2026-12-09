@@ -31,6 +31,10 @@ def record_metadata(repo, ref: DocRef) -> None:
         fields["course"] = ref.course
     if ref.kind:
         fields["kind"] = ref.kind
+    if ref.original_url:
+        fields["original_url"] = ref.original_url
+    if ref.original_pdf_url:
+        fields["original_pdf_url"] = ref.original_pdf_url
     repo.upsert_document(ref.id, **fields)
     if ref.authors or ref.advisors or ref.coadvisors:
         repo.set_people(
