@@ -17,6 +17,20 @@ class Repo:
     def stats(self):
         return {"documents": len(self.docs)}
 
+    def find(self, advisor=None, author=None, year=None, source=None, course=None, limit=50, offset=0):
+        out = []
+        for d in self.docs.values():
+            if advisor and not any(advisor.lower() in a.lower() for a in d.get("advisors", [])):
+                continue
+            if year and d.get("year") != year:
+                continue
+            out.append(d)
+        return out[offset:offset + limit]
+
+    def list_people(self, role="advisor", q=None, limit=20):
+        names = sorted({a for d in self.docs.values() for a in d.get(role + "s", [])})
+        return [{"name": n, "documents": 1} for n in names if not q or q.lower() in n.lower()][:limit]
+
     def random(self, limit=6):
         return [d for d in self.docs.values() if d.get("source")][:limit]
 
@@ -52,6 +66,19 @@ def env(tmp_path):
             "pdf_path": "s1/a.pdf",
             "abstract": "redes",
             "keywords": ["x", "y"],
+            "status": "ingested",
+            "authors": ["Ana Silva"],
+            "advisors": ["Marco Zanata"],
+            "course": "Informática",
+        },
+        "s1/b": {
+            "doc_id": "s1/b",
+            "source": "s1",
+            "title": "Doc B sem PDF",
+            "year": 2018,
+            "status": "pending",
+            "authors": ["Beto"],
+            "advisors": ["Outra Pessoa"],
         },
         "s1/evil": {"doc_id": "s1/evil", "title": "Evil", "pdf_path": "../secret.pdf"},
     }
@@ -90,7 +117,7 @@ def test_similar_sources_stats(env):
     c, _, _ = env
     assert isinstance(c.get("/api/documents/s1/a/similar").json(), list)
     assert c.get("/api/sources").json()["years"] == [2021, 2020]
-    assert c.get("/api/stats").json() == {"documents": 2}
+    assert c.get("/api/stats").json() == {"documents": 3}
 
 
 def test_admin_auth_and_jobs(env):
@@ -142,6 +169,34 @@ def test_home_suggestions(env):
     assert 'href="/documento/s1/a"' in home and "Evil" not in home
     more = c.get("/ui/sugestoes").text
     assert "Doc A" in more and "redes" in more
+
+
+def test_people_and_structured_listing(env):
+    c, _, _ = env
+    d = c.get("/api/documents/s1/a").json()
+    assert d["authors"] == ["Ana Silva"] and d["advisors"] == ["Marco Zanata"]
+    assert d["course"] == "Informática"
+    r = c.get("/api/documents", params={"advisor": "zanata"}).json()
+    assert r["total"] == 1 and r["results"][0]["doc_id"] == "s1/a"
+    assert c.get("/api/people", params={"q": "outra"}).json() == [{"name": "Outra Pessoa", "documents": 1}]
+    assert c.get("/api/people", params={"role": "x"}).status_code == 422
+    hits = c.get("/api/search", params={"q": "redes", "advisor": "zanata"}).json()["results"]
+    assert hits and hits[0]["advisors"] == ["Marco Zanata"]
+    assert c.get("/api/search", params={"q": "redes", "advisor": "ninguém"}).json()["total"] == 0
+
+
+def test_advisor_pages(env):
+    c, _, _ = env
+    lst = c.get("/ui/results", params={"advisor": "outra"}).text
+    assert "Doc B sem PDF" in lst and "ainda não indexado" in lst and "Doc A" not in lst
+    assert "Nenhum TCC orientado" in c.get("/ui/results", params={"advisor": "zzz"}).text
+    assert '<option value="Marco Zanata">' in c.get("/ui/orientadores", params={"advisor": "mar"}).text
+    assert c.get("/ui/orientadores").text == ""
+    doc = c.get("/documento/s1/a").text
+    assert "Orientação" in doc and "/?advisor=Marco%20Zanata" in doc
+    assert "ainda não foi baixado" in c.get("/documento/s1/b").text
+    home = c.get("/", params={"advisor": "Marco Zanata"}).text
+    assert 'value="Marco Zanata"' in home and 'hx-trigger="load"' in home
 
 
 def test_search_service_failure_is_503(tmp_path):

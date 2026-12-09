@@ -7,7 +7,14 @@
 <article class="doc">
   <p><a href="/">← Voltar à busca</a></p>
   <h1>{{ doc.title }}</h1>
-  <p class="meta">{% if doc.year %}{{ doc.year }} · {% endif %}{{ doc.source or '' }}{% if doc.n_pages %} · {{ doc.n_pages }} páginas{% endif %}</p>
+  <p class="meta">{% if doc.year %}{{ doc.year }} · {% endif %}{% if doc.course %}{{ doc.course }} · {% endif %}{{ doc.source or '' }}{% if doc.n_pages %} · {{ doc.n_pages }} páginas{% endif %}</p>
+  {% if doc.authors or doc.advisors or doc.coadvisors %}
+  <dl class="people-list">
+    {% if doc.authors %}<dt>Autoria</dt><dd>{{ doc.authors|join(", ") }}</dd>{% endif %}
+    {% if doc.advisors %}<dt>Orientação</dt><dd>{% for a in doc.advisors %}<a href="/?advisor={{ a|urlencode }}">{{ a }}</a>{{ ", " if not loop.last }}{% endfor %}</dd>{% endif %}
+    {% if doc.coadvisors %}<dt>Coorientação</dt><dd>{{ doc.coadvisors|join(", ") }}</dd>{% endif %}
+  </dl>
+  {% endif %}
   <h2>Resumo</h2>
   {% if doc.abstract %}<p>{{ doc.abstract }}</p>{% else %}<p class="msg">Resumo não disponível.</p>{% endif %}
   {% if doc.keywords %}
@@ -20,6 +27,7 @@
     <object class="pdf" data="{{ doc.pdf_url }}" type="application/pdf" aria-label="PDF de {{ doc.title }}">
       <p>Seu navegador não exibe PDFs aqui. <a href="{{ doc.pdf_url }}">Baixar o PDF</a>.</p>
     </object>
+  {% elif doc.status == "pending" %}<p class="msg">O PDF deste TCC ainda não foi baixado; por enquanto só os dados do acervo estão disponíveis.</p>
   {% else %}<p class="msg">PDF não disponível.</p>{% endif %}
   <h2>Documentos semelhantes</h2>
   {% if similar %}

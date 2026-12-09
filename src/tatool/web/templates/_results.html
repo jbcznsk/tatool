@@ -1,16 +1,33 @@
+{% from "_people.html" import people %}
 {% if error %}
   <p class="msg error" role="alert">Não foi possível buscar agora: {{ error }}</p>
+{% elif docs is not none %}
+  {% if not docs %}
+    <p class="msg">Nenhum TCC orientado por “{{ advisor }}” com esses filtros. Confira o nome (as sugestões aparecem ao digitar).</p>
+  {% else %}
+    <p class="count">{{ docs|length }}{% if docs|length >= list_limit %}+{% endif %} TCC{{ 's' if docs|length != 1 }} orientado{{ 's' if docs|length != 1 }} por “{{ advisor }}”{% if docs|length >= list_limit %} (mostrando os {{ list_limit }} mais recentes){% endif %}</p>
+    <ol class="hits">
+    {% for d in docs %}
+      <li class="hit">
+        <h2><a href="/documento/{{ d.doc_id }}">{{ d.title }}</a></h2>
+        <p class="meta">{% if d.year %}{{ d.year }} · {% endif %}{{ d.course or d.source }}{% if d.status != "ingested" %} · <span class="badge">texto ainda não indexado</span>{% endif %}</p>
+        <p class="people">{{ people(d) }}</p>
+      </li>
+    {% endfor %}
+    </ol>
+  {% endif %}
 {% elif not q %}
-  <p class="msg">Digite uma consulta para começar.</p>
+  <p class="msg">Digite um assunto, um orientador, ou os dois.</p>
 {% elif not hits %}
-  <p class="msg">Nenhum resultado para “{{ q }}”. Tente outros termos ou remova filtros.</p>
+  <p class="msg">Nenhum resultado para “{{ q }}”{% if advisor %} entre os TCCs orientados por “{{ advisor }}”{% endif %}. Tente outros termos ou remova filtros.</p>
 {% else %}
-  <p class="count">{{ hits|length }} documento{{ 's' if hits|length != 1 }} para “{{ q }}”</p>
+  <p class="count">{{ hits|length }} documento{{ 's' if hits|length != 1 }} para “{{ q }}”{% if advisor %}, orientados por “{{ advisor }}”{% endif %}</p>
   <ol class="hits">
   {% for h in hits %}
     <li class="hit">
       <h2><a href="/documento/{{ h.doc_id }}">{{ h.title }}</a></h2>
-      <p class="meta">{% if h.year %}{{ h.year }} · {% endif %}{{ h.source }} · relevância {{ '%.2f'|format(h.score) }}</p>
+      <p class="meta">{% if h.year %}{{ h.year }} · {% endif %}{{ h.course or h.source }} · relevância {{ '%.2f'|format(h.score) }}</p>
+      {% if h.authors or h.advisors %}<p class="people">{{ people(h) }}</p>{% endif %}
       {% if h.abstract %}<p class="abstract"><span class="label">Resumo</span> {{ h.abstract|highlight(q) }}</p>{% endif %}
       {% for s in h.snippets %}
         <blockquote>{{ s.text|highlight(q) }}

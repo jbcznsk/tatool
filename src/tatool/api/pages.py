@@ -6,10 +6,12 @@ from pathlib import Path
 from fastapi import APIRouter, BackgroundTasks, Form, Query, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+from markupsafe import escape
 
 from tatool.search.service import field
 from tatool.search.snippets import excerpt, highlight
 
+LIST_LIMIT = 100  # TCCs mostrados quando só o orientador é informado
 SUGGESTIONS = 6
 TEASER_CHARS = 240
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "web" / "templates"
@@ -42,15 +44,16 @@ def build_router(deps, require_admin_token: Callable[[str | None], bool]) -> API
         except Exception:  # noqa: BLE001 - página deve abrir mesmo sem base
             return []
         return [
-            {**d, "teaser": excerpt(d["abstract"], "", TEASER_CHARS) if d["abstract"] else ""}
+            {**d, "teaser": excerpt(d["abstract"], "", TEASER_CHARS) if d.get("abstract") else ""}
             for d in docs
         ]
 
     @router.get("/", response_class=HTMLResponse)
-    def index(request: Request):
-        return templates.TemplateResponse(
-            request, "index.html", {**filters(), "suggestions": suggestions()}
-        )
+    def index(request: Request, advisor: str = ""):
+        advisor = advisor.strip()
+        ctx = {**filters(), "advisor": advisor}
+        ctx["suggestions"] = [] if advisor else suggestions()  # com orientador, a lista carrega já
+        return templates.TemplateResponse(request, "index.html", ctx)
 
     @router.get("/ui/sugestoes", response_class=HTMLResponse)
     def more_suggestions(request: Request):
@@ -64,17 +67,38 @@ def build_router(deps, require_admin_token: Callable[[str | None], bool]) -> API
         q: str = "",
         year: str = "",
         source: str = "",
+        advisor: str = "",
         limit: int = Query(10, ge=1, le=50),
     ):
-        ctx: dict = {"q": q.strip(), "hits": [], "error": None}
-        if ctx["q"]:
-            try:
+        advisor = advisor.strip()
+        ctx: dict = {"q": q.strip(), "advisor": advisor, "hits": [], "docs": None, "error": None}
+        try:
+            if ctx["q"]:
                 ctx["hits"] = deps.service.search(
-                    ctx["q"], limit=limit, year=_int_or_none(year), source=source or None
+                    ctx["q"], limit=limit, year=_int_or_none(year), source=source or None,
+                    advisor=advisor or None,
                 )
-            except Exception as e:  # noqa: BLE001
-                ctx["error"] = str(e)
+            elif advisor:  # sem assunto: lista os TCCs do orientador
+                ctx["docs"] = deps.repo.find(
+                    advisor=advisor, year=_int_or_none(year), source=source or None,
+                    limit=LIST_LIMIT,
+                )
+                ctx["list_limit"] = LIST_LIMIT
+        except Exception as e:  # noqa: BLE001
+            ctx["error"] = str(e)
         return templates.TemplateResponse(request, "_results.html", ctx)
+
+    @router.get("/ui/orientadores", response_class=HTMLResponse)
+    def advisor_options(advisor: str = ""):
+        """<option>s para o <datalist> do campo orientador (autocompletar)."""
+        try:
+            people = deps.repo.list_people("advisor", q=advisor, limit=12) if advisor.strip() else []
+        except Exception:  # noqa: BLE001
+            people = []
+        opts = "".join(
+            f'<option value="{escape(p["name"])}">{p["documents"]} TCCs</option>' for p in people
+        )
+        return HTMLResponse(opts)
 
     @router.get("/documento/{doc_id:path}", response_class=HTMLResponse)
     def document(request: Request, doc_id: str):

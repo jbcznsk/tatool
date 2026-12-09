@@ -2,6 +2,7 @@ resources/tccs/
 meu_plano.txt
 .venv/
 data/
+data-teste/
 __pycache__/
 *.egg-info/
 .env

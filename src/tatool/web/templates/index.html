@@ -7,9 +7,15 @@
   <form class="search" role="search" action="/" hx-get="/ui/results" hx-target="#results"
         hx-trigger="submit" hx-indicator="#loading" hx-push-url="false">
     <label for="q" class="sr">Consulta</label>
-    <input id="q" name="q" type="search" required autofocus
+    <input id="q" name="q" type="search" autofocus
            placeholder="Ex.: aprendizado de máquina para diagnóstico médico">
     <div class="filters">
+      <label>Orientador(a)
+        <input name="advisor" type="search" list="advisors" autocomplete="off" value="{{ advisor }}"
+               placeholder="Nome, ex.: Zanata"
+               hx-get="/ui/orientadores" hx-trigger="input changed delay:250ms"
+               hx-target="#advisors" hx-swap="innerHTML">
+        <datalist id="advisors"></datalist></label>
       <label>Ano
         <select name="year"><option value="">Todos</option>
           {% for y in years %}<option value="{{ y }}">{{ y }}</option>{% endfor %}
@@ -21,9 +27,10 @@
       <button type="submit">Buscar</button>
     </div>
   </form>
+  <p class="hint">Preencha só o orientador para ver todos os TCCs orientados por ele(a).</p>
   <p id="loading" class="htmx-indicator" role="status">Buscando…</p>
 </section>
-<section id="results" aria-live="polite">
+<section id="results" aria-live="polite"{% if advisor %} hx-get="/ui/results?advisor={{ advisor|urlencode }}" hx-trigger="load"{% endif %}>
   {% include "_suggestions.html" %}
 </section>
 {% endblock %}

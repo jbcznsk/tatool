@@ -43,7 +43,7 @@ def test_pipeline_incremental(tmp_path):
     c1 = ingest_documents([ref], "src", s, emb, store, repo)
     assert c1["ingested"] == 1
     c2 = ingest_documents([ref], "src", s, emb, store, repo)
-    assert c2 == {"ingested": 0, "skipped": 1, "failed": 0}
+    assert c2 == {"ingested": 0, "skipped": 1, "failed": 0, "missing": 0}
     assert repo.get("s/2020 A")["status"] == "ingested"
     hits = store.search(emb.embed_query("redes neurais"), 3)
     assert hits and hits[0]["doc_id"] == "s/2020 A"

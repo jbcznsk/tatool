@@ -55,3 +55,38 @@ def test_random_only_ingested(repo):
     got = repo.random(3)
     assert len(got) == 3 and all(d["status"] == "ingested" for d in got)
     assert {d["doc_id"] for d in repo.random(10)} == {f"s/{i}" for i in range(5)}
+
+
+def test_people_and_find(repo):
+    repo.upsert_document("a", source="s", title="Redes", year=2018, course="Direito")
+    repo.upsert_document("b", source="s", title="Dados", year=2019)
+    repo.upsert_document("c", source="s", title="Visão", year=2018)
+    repo.set_people("a", authors=["Ana"], advisors=["Marco Antônio Alves"])
+    repo.set_people("b", authors=["Beto"], advisors=["Marco Antonio Alves"])
+    repo.set_people("c", authors=["Caio"], advisors=["Outra Pessoa"], coadvisors=["Marco Alves"])
+    assert repo.get("a")["advisors"] == ["Marco Antônio Alves"]
+    assert [d["doc_id"] for d in repo.find(advisor="marco antonio", year=2018)] == ["a"]
+    assert {d["doc_id"] for d in repo.find(advisor="Alves")} == {"a", "b", "c"}  # inclui coorientação
+    assert {d["doc_id"] for d in repo.find(advisor="alves marco")} == {"a", "b", "c"}  # qualquer ordem
+    assert [d["doc_id"] for d in repo.find(author="beto")] == ["b"]
+    assert [d["doc_id"] for d in repo.find(course="direito")] == ["a"]
+    top = repo.list_people("advisor", q="marco")
+    assert top[0] == {"name": "Marco Antonio Alves", "documents": 2}
+    repo.set_people("a", advisors=["Nova"])  # substitui só o papel informado
+    assert repo.people("a") == {"authors": ["Ana"], "advisors": ["Nova"], "coadvisors": []}
+
+
+def test_old_database_gets_new_columns(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "old.db"
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE documents (doc_id TEXT PRIMARY KEY, source TEXT NOT NULL, title TEXT,"
+                " year INTEGER, pdf_path TEXT, pdf_sha256 TEXT, status TEXT NOT NULL DEFAULT 'pending',"
+                " error TEXT, abstract TEXT, keywords TEXT NOT NULL DEFAULT '[]', n_pages INTEGER,"
+                " created_at TEXT NOT NULL, updated_at TEXT NOT NULL)")
+    con.commit()
+    con.close()
+    r = DocumentRepo(path)
+    r.upsert_document("x", source="s", course="Direito", kind="TCC")
+    assert r.get("x")["course"] == "Direito"

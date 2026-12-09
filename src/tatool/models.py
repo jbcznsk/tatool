@@ -13,6 +13,10 @@ class DocRef:
     abstract: str | None = None  # metadados da fonte, quando disponíveis (preferidos ao do PDF)
     keywords: tuple[str, ...] = ()
     authors: tuple[str, ...] = ()
+    advisors: tuple[str, ...] = ()
+    coadvisors: tuple[str, ...] = ()
+    course: str | None = None  # ex.: "Direito", "Data Science e Big Data"
+    kind: str | None = None  # tipo na fonte, ex.: "TCC Graduação Digital"
 
 
 @dataclass
@@ -43,3 +47,6 @@ class SearchHit:
     score: float
     snippets: list[dict] = field(default_factory=list)  # {"text","page","type","score"}
     abstract: str | None = None  # recorte do resumo, centrado nos termos da consulta
+    authors: list[str] = field(default_factory=list)
+    advisors: list[str] = field(default_factory=list)
+    course: str | None = None

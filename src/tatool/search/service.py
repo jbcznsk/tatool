@@ -10,6 +10,7 @@ MAX_SNIPPETS = 2  # trechos do corpo por documento (o resumo vem à parte)
 SNIPPET_CHARS = 320
 ABSTRACT_CHARS = 420
 CANDIDATE_FACTOR = 5
+MAX_FILTER_DOCS = 5000  # teto de documentos de um orientador para filtrar a busca
 
 # Ponto de extensão: recebe (query, hits) e devolve hits reordenados (cross-encoder, híbrido...).
 Reranker = Callable[[str, list[SearchHit]], list[SearchHit]]
@@ -69,7 +70,11 @@ class SearchService:
                 )
         ranked = sorted(hits.values(), key=lambda h: h.score, reverse=True)[:limit]
         for h in ranked:
-            abstract = full_abstract.get(h.doc_id) or field(self.repo.get(h.doc_id), "abstract")
+            doc = self.repo.get(h.doc_id)
+            h.authors = list(field(doc, "authors") or [])
+            h.advisors = list(field(doc, "advisors") or [])
+            h.course = field(doc, "course")
+            abstract = full_abstract.get(h.doc_id) or field(doc, "abstract")
             if abstract:
                 h.abstract = excerpt(str(abstract), query, ABSTRACT_CHARS)
                 h.snippets = [s for s in h.snippets if overlap(s["text"], str(abstract)) < 0.6]
@@ -78,13 +83,28 @@ class SearchService:
         return ranked
 
     def search(
-        self, query: str, limit: int = 10, year: int | None = None, source: str | None = None
+        self,
+        query: str,
+        limit: int = 10,
+        year: int | None = None,
+        source: str | None = None,
+        advisor: str | None = None,
     ) -> list[SearchHit]:
+        """Busca por assunto; com `advisor`, só entre os TCCs orientados (ou coorientados)
+        por essa pessoa."""
         query = (query or "").strip()
         if not query:
             return []
+        doc_ids = None
+        if advisor and advisor.strip():
+            docs = self.repo.find(advisor=advisor, year=year, source=source, limit=MAX_FILTER_DOCS)
+            doc_ids = [field(d, "doc_id") for d in docs]
+            if not doc_ids:
+                return []
         vec = self.embedder.embed_query(query)
-        payloads = self.store.search(vec, limit=limit * CANDIDATE_FACTOR, year=year, source=source)
+        payloads = self.store.search(
+            vec, limit=limit * CANDIDATE_FACTOR, year=year, source=source, doc_ids=doc_ids
+        )
         hits = self._group(payloads, limit, query=query)
         if self.reranker:
             hits = self.reranker(query, hits)[:limit]

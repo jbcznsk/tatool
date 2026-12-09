@@ -20,6 +20,24 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def record_metadata(repo, ref: DocRef) -> None:
+    """Grava os metadados da fonte (sem mexer em status/PDF). Cria o documento como 'pending'."""
+    fields = {"source": ref.source, "title": ref.title, "year": ref.year}
+    if ref.abstract:
+        fields["abstract"] = ref.abstract
+    if ref.keywords:
+        fields["keywords"] = list(ref.keywords)
+    if ref.course:
+        fields["course"] = ref.course
+    if ref.kind:
+        fields["kind"] = ref.kind
+    repo.upsert_document(ref.id, **fields)
+    if ref.authors or ref.advisors or ref.coadvisors:
+        repo.set_people(
+            ref.id, authors=ref.authors, advisors=ref.advisors, coadvisors=ref.coadvisors
+        )
+
+
 def ingest_documents(
     refs: Iterable[DocRef],
     local_dir: str,
@@ -33,14 +51,13 @@ def ingest_documents(
 ) -> dict[str, int]:
     """Ingere os PDFs em settings.pdf_dir/local_dir. Incremental via sha256."""
     store.ensure_collection(embedder.dim, embedder.model_name)
-    counts = {"ingested": 0, "skipped": 0, "failed": 0}
+    counts = {"ingested": 0, "skipped": 0, "failed": 0, "missing": 0}
     done = 0
     for ref in refs:
         path = settings.pdf_dir / local_dir / ref.filename
         if not path.exists():
-            counts["failed"] += 1
-            repo.upsert_document(ref.id, source=ref.source, title=ref.title, year=ref.year,
-                                 status="failed", error="PDF não encontrado")
+            # Ainda não baixado (ex.: acervo grande baixado aos poucos): fica 'pending'.
+            counts["missing"] += 1
             if progress:
                 progress(ref.id, "missing")
             continue
@@ -65,6 +82,7 @@ def ingest_documents(
             store.upsert_chunks(
                 chunks, vectors, {"title": ref.title, "year": ref.year, "source": ref.source}
             )
+            record_metadata(repo, ref)
             repo.upsert_document(
                 ref.id, source=ref.source, title=ref.title, year=ref.year,
                 pdf_path=str(path.relative_to(settings.pdf_dir)), pdf_sha256=sha,

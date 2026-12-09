@@ -96,9 +96,16 @@ class QdrantStore:
             self.client.upsert(self.collection, points=points)
 
     def search(
-        self, vector: list[float], limit: int, year: int | None = None, source: str | None = None
+        self,
+        vector: list[float],
+        limit: int,
+        year: int | None = None,
+        source: str | None = None,
+        doc_ids: list[str] | None = None,
     ) -> list[dict]:
         must = []
+        if doc_ids is not None:
+            must.append(models.FieldCondition(key="doc_id", match=models.MatchAny(any=doc_ids)))
         if year is not None:
             must.append(models.FieldCondition(key="year", match=models.MatchValue(value=year)))
         if source is not None:

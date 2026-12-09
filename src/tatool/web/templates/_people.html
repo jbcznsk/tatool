@@ -1,0 +1,4 @@
+{% macro people(d) -%}
+{% if d.authors %}<span>por {{ d.authors|join(", ") }}</span>{% endif %}
+{% if d.advisors %}<span>orientação: {{ d.advisors|join(", ") }}</span>{% endif %}
+{%- endmacro %}
