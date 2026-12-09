@@ -235,3 +235,39 @@ def test_integration_real_modules(tmp_path):
     assert c.get("/api/sources").json()["counts"] == {"s": 1}
     assert "Redes neurais" in c.get("/documento/s/1").text
     assert "total" in c.get("/admin").text
+
+
+def test_warm_up_loads_service_once(tmp_path):
+    import threading
+
+    from tatool.api.app import Deps
+
+    calls = []
+
+    class Emb:
+        def embed_query(self, text):
+            calls.append(text)
+            return [0.0]
+
+    class Svc:
+        embedder = Emb()
+
+    deps = Deps(Settings(pdf_dir=tmp_path), service=Svc())
+    threads = [threading.Thread(target=deps.warm_up) for _ in range(3)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert calls == ["aquecimento"] * 3 and isinstance(deps.service, Svc)
+
+
+def test_warm_up_failure_is_logged_not_raised(tmp_path, caplog):
+    from tatool.api.app import Deps
+
+    class Broken:
+        @property
+        def embedder(self):
+            raise RuntimeError("sem modelo")
+
+    Deps(Settings(pdf_dir=tmp_path), service=Broken()).warm_up()
+    assert "aquecimento da busca falhou" in caplog.text
