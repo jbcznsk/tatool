@@ -61,6 +61,11 @@ def download(
                 f.write(f"{ref.id}\t{ref.original_pdf_url or ref.url}\t{err}\n")
         info = f"{state['bytes'] / 1e6:,.0f} MB · {state['failed']} falhas".replace(",", ".")
         progress.update(task, advance=1, info=info)
+        t = progress.tasks[task]
+        if not progress.console.is_terminal and (t.completed % 50 == 0 or t.finished):
+            # Fora de um terminal (rodando em segundo plano): uma linha de texto a cada 50.
+            left = f"{t.time_remaining / 60:.0f} min" if t.time_remaining else "?"
+            typer.echo(f"{t.completed}/{t.total} ({t.percentage:.1f}%) · {info} · restam {left}")
 
     typer.echo("Montando a lista do que falta baixar...")
     with progress:
