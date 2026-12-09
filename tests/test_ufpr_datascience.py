@@ -157,3 +157,17 @@ def test_original_page_and_known_pdf_link(tmp_path):
     src = UfprDataScienceSource(client=httpx.Client(transport=httpx.MockTransport(direct)), delay=0)
     path = src.download(replace(ref, original_pdf_url="https://x/direto.pdf"), tmp_path)
     assert path.read_bytes() == b"%PDF-1.4 direto" and seen == ["https://x/direto.pdf"]
+
+
+def test_broken_direct_link_falls_back_to_item_page(tmp_path):
+    from dataclasses import replace
+
+    def h(req):
+        if "quebrado" in str(req.url):
+            return httpx.Response(404, text="não achou")
+        return handler(req)
+
+    src = UfprDataScienceSource(client=httpx.Client(transport=httpx.MockTransport(h)),
+                                delay=0, backoff=0, retries=1)
+    ref = replace(next(iter(make().list_documents())), original_pdf_url="https://x/quebrado.pdf")
+    assert src.download(ref, tmp_path).read_bytes() == b"%PDF-1.4 ok"

@@ -249,8 +249,11 @@ class UfprDspaceSource:
         client = self._http()
         try:
             if ref.original_pdf_url:  # link já conhecido (pdf_links): baixa direto
-                resp = self._get(client, ref.original_pdf_url)
-                if resp.content.startswith(b"%PDF"):
+                try:
+                    resp = self._get(client, ref.original_pdf_url)
+                except RuntimeError:  # alguns nomes de arquivo dão 404: tenta pela página
+                    resp = None
+                if resp is not None and resp.content.startswith(b"%PDF"):
                     tmp = target.with_suffix(".part")
                     tmp.write_bytes(resp.content)
                     tmp.replace(target)
