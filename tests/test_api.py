@@ -254,3 +254,39 @@ def test_api_docs_page(env):
     proxied = c.get("/api", headers={"x-forwarded-proto": "https", "host": "tatool.exemplo"}).text
     assert 'curl -G "https://tatool.exemplo/api/search"' in unescape(proxied)
     assert c.get("/openapi.json").json()["paths"]["/api/search"]["get"]["tags"] == ["Busca"]
+
+
+def test_warm_up_loads_service_once(tmp_path):
+    import threading
+
+    from tatool.api.app import Deps
+
+    calls = []
+
+    class Emb:
+        def embed_query(self, text):
+            calls.append(text)
+            return [0.0]
+
+    class Svc:
+        embedder = Emb()
+
+    deps = Deps(Settings(pdf_dir=tmp_path), service=Svc())
+    threads = [threading.Thread(target=deps.warm_up) for _ in range(3)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert calls == ["aquecimento"] * 3 and isinstance(deps.service, Svc)
+
+
+def test_warm_up_failure_is_logged_not_raised(tmp_path, caplog):
+    from tatool.api.app import Deps
+
+    class Broken:
+        @property
+        def embedder(self):
+            raise RuntimeError("sem modelo")
+
+    Deps(Settings(pdf_dir=tmp_path), service=Broken()).warm_up()
+    assert "aquecimento da busca falhou" in caplog.text

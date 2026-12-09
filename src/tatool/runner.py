@@ -1,4 +1,6 @@
 """Operações de alto nível (download/ingest) usadas pela CLI e pela área admin."""
+import threading
+
 from tatool.config import Settings, get_settings
 from tatool.embeddings import get_embedder
 from tatool.ingest.pipeline import ingest_documents, record_metadata
@@ -76,4 +78,7 @@ def create_default_app():
     from tatool.api.app import create_app
 
     settings = get_settings()
-    return create_app(settings=settings, admin_runner=RealAdminRunner(settings))
+    app = create_app(settings=settings, admin_runner=RealAdminRunner(settings))
+    # Carrega o modelo em segundo plano assim que o servidor sobe (a página abre na hora).
+    threading.Thread(target=app.state.deps.warm_up, name="aquecimento", daemon=True).start()
+    return app
