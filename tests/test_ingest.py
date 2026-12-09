@@ -47,3 +47,32 @@ def test_pipeline_incremental(tmp_path):
     assert repo.get("s/2020 A")["status"] == "ingested"
     hits = store.search(emb.embed_query("redes neurais"), 3)
     assert hits and hits[0]["doc_id"] == "s/2020 A"
+
+
+def test_run_ingest_from_db_with_progress(tmp_path, monkeypatch):
+    from tatool.runner import run_ingest
+    from tatool.sources.ufpr_dspace import UfprGraduacaoSource
+
+    s = Settings(pdf_dir=tmp_path, sqlite_path=tmp_path / "db.sqlite", qdrant_path=None)
+    repo = DocumentRepo(s.sqlite_path)
+    for n in (1, 2):
+        repo.upsert_document(f"ufpr_graduacao/1884/{n}", source="ufpr_graduacao", title=f"T{n}",
+                             year=2020, abstract=f"Resumo do acervo {n}.", course="Turismo")
+    repo.close()
+    (tmp_path / "graduacao").mkdir()
+    _pdf(tmp_path / "graduacao" / "1.pdf", "RESUMO\nOutro resumo do PDF.\n" + "texto " * 300)
+
+    class Src(UfprGraduacaoSource):
+        def list_documents(self):
+            raise AssertionError("a lista vem do banco")
+
+    monkeypatch.setattr("tatool.runner.get_source", lambda name: Src())
+    monkeypatch.setattr("tatool.runner.get_store", lambda st: QdrantStore(st))
+    starts, events = [], []
+    counts = run_ingest(s, "ufpr_graduacao", embedder=FakeEmbedder(dim=16),
+                        on_start=starts.append, progress=lambda d, st: events.append(st))
+    assert starts == [1] and counts["ingested"] == 1 and counts["missing"] == 1
+    assert events == ["missing", "ok"] or events == ["ok", "missing"]
+    doc = DocumentRepo(s.sqlite_path).get("ufpr_graduacao/1884/1")
+    assert doc["status"] == "ingested" and doc["abstract"] == "Resumo do acervo 1."
+    assert doc["course"] == "Turismo"

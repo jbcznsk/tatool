@@ -235,6 +235,8 @@ class UfprDspaceSource:
         return DocRef(
             id=row["doc_id"], source=self.name, title=row["title"] or "", year=row["year"],
             url=ITEM_URL.format(n=n), filename=f"{n}.pdf",
+            abstract=row.get("abstract"), keywords=tuple(row.get("keywords") or ()),
+            course=row.get("course"), kind=row.get("kind"),
             original_url=row.get("original_url"), original_pdf_url=row.get("original_pdf_url"),
         )
 

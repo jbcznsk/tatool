@@ -113,16 +113,33 @@ def run_dedupe(settings: Settings, repo: DocumentRepo | None = None) -> dict:
             repo.close()
 
 
+def source_refs(src, repo: DocumentRepo) -> list:
+    """Fontes do acervo: a lista vem do banco (já coletada por `tatool metadata`, sem refazer o
+    OAI); se o banco ainda não tem nada dela, ou nas demais fontes, vem da própria fonte."""
+    rows = repo.source_rows(src.name) if hasattr(src, "ref_from_row") else []
+    return [src.ref_from_row(r) for r in rows] if rows else list(src.list_documents())
+
+
 def run_ingest(settings: Settings, source: str | None = None, force: bool = False,
-               limit: int | None = None, progress=None, embedder=None) -> dict[str, int]:
+               limit: int | None = None, progress=None, embedder=None,
+               on_start=None) -> dict[str, int]:
+    """`on_start(total)`: quantos PDFs baixados serão verificados (para barra de progresso;
+    `progress(doc_id, status)` é chamado para cada um, com status ok/failed/skipped)."""
     embedder = embedder or get_embedder(settings)
     store = get_store(settings)
     repo = DocumentRepo(settings.sqlite_path)
     total = {"ingested": 0, "skipped": 0, "failed": 0, "missing": 0, "duplicate": 0}
-    for name in [source] if source else list_sources():
-        src = get_source(name)
+    duplicates = repo.duplicate_ids()
+    plan = [(src, source_refs(src, repo))
+            for src in map(get_source, [source] if source else list_sources())]
+    if on_start:
+        on_start(sum(
+            1 for src, refs in plan for r in refs
+            if r.id not in duplicates and (settings.pdf_dir / src.local_dir / r.filename).exists()
+        ))
+    for src, refs in plan:
         counts = ingest_documents(
-            src.list_documents(), src.local_dir, settings, embedder, store, repo,
+            refs, src.local_dir, settings, embedder, store, repo,
             force=force, limit=limit, progress=progress,
         )
         for k, v in counts.items():

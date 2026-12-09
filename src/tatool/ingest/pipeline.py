@@ -72,6 +72,8 @@ def ingest_documents(
         sha = sha256_file(path)
         if not force and not repo.needs_ingest(ref.id, sha):
             counts["skipped"] += 1
+            if progress:
+                progress(ref.id, "skipped")
             continue
         if limit is not None and done >= limit:
             break
