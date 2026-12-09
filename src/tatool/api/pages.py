@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import APIRouter, BackgroundTasks, Form, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from markupsafe import escape
 
@@ -200,6 +200,8 @@ def build_router(deps, require_admin_token: Callable[[str | None], bool]) -> API
     @router.get("/documento/{doc_id:path}", response_class=HTMLResponse)
     def document(request: Request, doc_id: str):
         raw = deps.repo.get(doc_id)
+        if raw is not None and raw.get("duplicate_of"):  # links antigos levam ao que ficou
+            return RedirectResponse(f"/documento/{quote(raw['duplicate_of'])}", status_code=301)
         if raw is None:
             return templates.TemplateResponse(
                 request,

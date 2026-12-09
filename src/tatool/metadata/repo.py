@@ -40,7 +40,10 @@ CREATE TABLE IF NOT EXISTS document_people (
 CREATE INDEX IF NOT EXISTS idx_people_key ON document_people(role, name_key);
 """
 # Colunas adicionadas depois da primeira versão (bases antigas ganham via ALTER TABLE).
-_LATE_COLUMNS = {"course": "TEXT", "kind": "TEXT"}
+_LATE_COLUMNS = {"course": "TEXT", "kind": "TEXT", "duplicate_of": "TEXT"}
+# Duplicatas (mesmo TCC em duas fontes ou duas vezes no acervo) ficam no banco, marcadas com
+# duplicate_of, mas somem de listagens, sugestões, filtros e do índice.
+_LIVE = "duplicate_of IS NULL"
 ROLES = ("author", "advisor", "coadvisor")
 _PEOPLE_KEYS = {"author": "authors", "advisor": "advisors", "coadvisor": "coadvisors"}
 
@@ -74,6 +77,9 @@ class DocumentRepo:
             if col not in have:
                 self._conn.execute(f"ALTER TABLE documents ADD COLUMN {col} {typ}")
         self._conn.execute("CREATE INDEX IF NOT EXISTS idx_documents_course ON documents(course)")
+        self._conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_documents_dup ON documents(duplicate_of)"
+        )
         self._conn.commit()
 
     def close(self) -> None:
@@ -98,8 +104,13 @@ class DocumentRepo:
         if "keywords" in fields:
             fields["keywords"] = json.dumps(fields["keywords"] or [], ensure_ascii=False)
         now = _now()
-        exists = self._conn.execute("SELECT 1 FROM documents WHERE doc_id=?", (doc_id,)).fetchone()
+        exists = self._conn.execute(
+            "SELECT * FROM documents WHERE doc_id=?", (doc_id,)
+        ).fetchone()
         if exists:
+            # Só o que mudou: re-coletar metadados iguais não mexe em updated_at (que decide o
+            # que o push-index reenvia ao servidor).
+            fields = {k: v for k, v in fields.items() if exists[k] != v}
             if fields:
                 sets = ", ".join(f"{k}=?" for k in fields)
                 self._conn.execute(
@@ -181,9 +192,8 @@ class DocumentRepo:
         if course:
             where.append("course LIKE ?")
             params.append(f"%{course}%")
-        sql = "SELECT * FROM documents"
-        if where:
-            sql += " WHERE " + " AND ".join(where)
+        where.append(_LIVE)
+        sql = "SELECT * FROM documents WHERE " + " AND ".join(where)
         sql += " ORDER BY year DESC, title LIMIT ? OFFSET ?"
         docs = [self._row(r) for r in self._conn.execute(sql, (*params, limit, offset))]
         for d in docs:
@@ -196,7 +206,8 @@ class DocumentRepo:
             raise ValueError(f"papel inválido: {role}")
         sql = (
             "SELECT name_key, MIN(name) AS name, COUNT(DISTINCT doc_id) AS n "
-            "FROM document_people WHERE role=?"
+            "FROM document_people WHERE role=? "
+            f"AND doc_id IN (SELECT doc_id FROM documents WHERE {_LIVE})"
         )
         params: list = [role]
         for w in name_key(q or "").split():  # cada palavra em qualquer posição
@@ -214,9 +225,8 @@ class DocumentRepo:
             if v is not None:
                 where.append(f"{k}=?")
                 params.append(v)
-        sql = "SELECT * FROM documents"
-        if where:
-            sql += " WHERE " + " AND ".join(where)
+        where.append(_LIVE)
+        sql = "SELECT * FROM documents WHERE " + " AND ".join(where)
         sql += " ORDER BY year DESC, title, doc_id LIMIT ? OFFSET ?"
         rows = self._conn.execute(sql, (*params, limit, offset)).fetchall()
         return [self._row(r) for r in rows]
@@ -224,7 +234,7 @@ class DocumentRepo:
     def random(self, limit: int = 6) -> "list[dict]":
         """Documentos indexados sorteados, para sugestões na página inicial."""
         rows = self._conn.execute(
-            "SELECT * FROM documents WHERE status='ingested' AND title IS NOT NULL "
+            f"SELECT * FROM documents WHERE status='ingested' AND title IS NOT NULL AND {_LIVE} "
             "ORDER BY RANDOM() LIMIT ?",
             (limit,),
         ).fetchall()
@@ -248,13 +258,18 @@ class DocumentRepo:
     def stats(self) -> dict:
         def group(col: str) -> dict:
             rows = self._conn.execute(
-                f"SELECT {col} AS k, COUNT(*) AS n FROM documents GROUP BY {col} ORDER BY {col}"
+                f"SELECT {col} AS k, COUNT(*) AS n FROM documents WHERE {_LIVE} "
+                f"GROUP BY {col} ORDER BY {col}"
             ).fetchall()
             return {r["k"]: r["n"] for r in rows}
 
-        total = self._conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
+        total = self._conn.execute(f"SELECT COUNT(*) FROM documents WHERE {_LIVE}").fetchone()[0]
+        dups = self._conn.execute(
+            f"SELECT COUNT(*) FROM documents WHERE NOT ({_LIVE})"
+        ).fetchone()[0]
         return {
             "total": total,
+            "duplicates": dups,
             "by_status": group("status"),
             "by_source": group("source"),
             "by_year": group("year"),
@@ -263,12 +278,80 @@ class DocumentRepo:
     def list_sources_and_years(self) -> dict:
         sources = [
             r[0]
-            for r in self._conn.execute("SELECT DISTINCT source FROM documents ORDER BY source")
+            for r in self._conn.execute(
+                f"SELECT DISTINCT source FROM documents WHERE {_LIVE} ORDER BY source"
+            )
         ]
         years = [
             r[0]
             for r in self._conn.execute(
-                "SELECT DISTINCT year FROM documents WHERE year IS NOT NULL ORDER BY year DESC"
+                f"SELECT DISTINCT year FROM documents WHERE year IS NOT NULL AND {_LIVE} "
+                "ORDER BY year DESC"
             )
         ]
         return {"sources": sources, "years": years}
+
+    # --- duplicatas e envio do índice ---
+
+    def dedupe_rows(self) -> "list[dict]":
+        """Tudo o que a detecção de duplicatas precisa: documento + chaves dos autores."""
+        rows = [dict(r) for r in self._conn.execute(
+            "SELECT doc_id, source, title, year, status, course, abstract, kind, "
+            "(SELECT COUNT(*) FROM document_people p WHERE p.doc_id=d.doc_id "
+            " AND p.role='advisor') AS n_advisors FROM documents d"
+        )]
+        authors: dict[str, set[str]] = {}
+        for doc_id, key in self._conn.execute(
+            "SELECT doc_id, name_key FROM document_people WHERE role='author'"
+        ):
+            authors.setdefault(doc_id, set()).add(key)
+        for r in rows:
+            r["authors"] = authors.get(r["doc_id"], set())
+        return rows
+
+    def apply_duplicates(self, canonical_of: dict[str, str]) -> None:
+        """Marca cada duplicata com o documento que fica (recalcula tudo: o que deixou de ser
+        duplicata volta a aparecer) e completa no que fica o que só a duplicata tinha (curso,
+        resumo, ano, autores, orientadores)."""
+        old = dict(self._conn.execute(
+            "SELECT doc_id, duplicate_of FROM documents WHERE duplicate_of IS NOT NULL"
+        ).fetchall())
+        now = _now()
+        for doc_id in set(old) - set(canonical_of):
+            self._conn.execute(
+                "UPDATE documents SET duplicate_of=NULL, updated_at=? WHERE doc_id=?",
+                (now, doc_id),
+            )
+        for dup, canon in canonical_of.items():
+            if old.get(dup) != canon:
+                self._conn.execute(
+                    "UPDATE documents SET duplicate_of=?, updated_at=? WHERE doc_id=?",
+                    (canon, now, dup),
+                )
+            for col in ("course", "abstract", "kind", "year"):
+                self._conn.execute(
+                    f"UPDATE documents SET {col}=(SELECT {col} FROM documents WHERE doc_id=?), "
+                    f"updated_at=? WHERE doc_id=? AND {col} IS NULL "
+                    f"AND (SELECT {col} FROM documents WHERE doc_id=?) IS NOT NULL",
+                    (dup, now, canon, dup),
+                )
+            for role in ROLES:
+                self._conn.execute(
+                    "INSERT OR IGNORE INTO document_people "
+                    "SELECT ?, role, name, name_key, pos FROM document_people "
+                    "WHERE doc_id=? AND role=? AND NOT EXISTS "
+                    "(SELECT 1 FROM document_people WHERE doc_id=? AND role=?)",
+                    (canon, dup, role, canon, role),
+                )
+        self._conn.commit()
+
+    def duplicate_ids(self) -> set[str]:
+        rows = self._conn.execute(f"SELECT doc_id FROM documents WHERE NOT ({_LIVE})")
+        return {r[0] for r in rows}
+
+    def ingested_versions(self) -> dict[str, str]:
+        """doc_id -> updated_at dos documentos que devem estar no índice."""
+        rows = self._conn.execute(
+            f"SELECT doc_id, updated_at FROM documents WHERE status='ingested' AND {_LIVE}"
+        )
+        return dict(rows.fetchall())

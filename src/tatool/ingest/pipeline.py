@@ -51,9 +51,13 @@ def ingest_documents(
 ) -> dict[str, int]:
     """Ingere os PDFs em settings.pdf_dir/local_dir. Incremental via sha256."""
     store.ensure_collection(embedder.dim, embedder.model_name)
-    counts = {"ingested": 0, "skipped": 0, "failed": 0, "missing": 0}
+    counts = {"ingested": 0, "skipped": 0, "failed": 0, "missing": 0, "duplicate": 0}
+    duplicates = repo.duplicate_ids()
     done = 0
     for ref in refs:
+        if ref.id in duplicates:  # o mesmo TCC já está (ou vai estar) indexado por outro id
+            counts["duplicate"] += 1
+            continue
         path = settings.pdf_dir / local_dir / ref.filename
         if not path.exists():
             # Ainda não baixado (ex.: acervo grande baixado aos poucos): fica 'pending'.

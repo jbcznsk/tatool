@@ -1,7 +1,8 @@
 # Sobe o TATool na VPS. Rode a partir da raiz do repositório:
 #   docker compose -f deploy/docker-compose.yml up -d --build
-# Os dados (índice + SQLite) e os PDFs ficam fora da imagem, em ../data e ../resources/tccs,
-# e são enviados do seu computador com deploy/sync-data-linux.sh ou sync-data-mac.sh.
+# O índice de vetores fica num Qdrant servidor (serviço qdrant, dados em ../qdrant). O SQLite e
+# os PDFs ficam fora da imagem, em ../data e ../resources/tccs. Tudo é enviado do seu computador
+# com deploy/sync-data-linux.sh ou sync-data-mac.sh (o índice vai por túnel SSH, sem porta aberta).
 # O ambiente de teste (/srv/tatool-teste) usa o mesmo arquivo; deploy/.env lá define projeto e
 # container próprios (criado por deploy/update.sh).
 services:
@@ -13,6 +14,10 @@ services:
     env_file:
       - path: ../.env
         required: false
+    environment:
+      TATOOL_QDRANT_URL: http://qdrant:6333
+    depends_on:
+      - qdrant
     volumes:
       - ../data:/app/data
       - ../resources/tccs:/app/resources/tccs:ro
@@ -25,6 +30,20 @@ services:
       retries: 3
     networks:
       - web
+      - default
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.3  # mesma versão do qdrant-client
+    container_name: ${TATOOL_CONTAINER:-tatool}-qdrant
+    restart: unless-stopped
+    volumes:
+      - ../qdrant:/qdrant/storage
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    # Vetores em disco (mmap): o limite não precisa caber o acervo inteiro.
+    mem_limit: 1g
+    networks:
+      - default  # só o app enxerga; nada exposto na internet
 
 networks:
   web:

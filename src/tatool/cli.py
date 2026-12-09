@@ -1,7 +1,7 @@
 import typer
 
 from tatool.config import get_settings
-from tatool.sources.registry import get_source, list_sources
+from tatool.sources.registry import list_sources
 
 app = typer.Typer(help="TATool - TCC Aggregation Tool", no_args_is_help=True)
 
@@ -16,25 +16,15 @@ def download(
     source: str = typer.Option("ufpr_bcc", "--source", "-s", help="Fonte de documentos"),
     limit: int | None = typer.Option(None, "--limit", "-n", help="Máximo de documentos"),
 ) -> None:
-    """Baixa os PDFs de uma fonte (idempotente)."""
+    """Baixa os PDFs de uma fonte (idempotente; pula duplicatas)."""
+    from tatool.runner import run_download
+
     if source not in list_sources():
         typer.echo(
             f"Fonte desconhecida: {source}. Disponíveis: {', '.join(list_sources())}", err=True
         )
         raise typer.Exit(2)
-    settings = get_settings()
-    src = get_source(source)
-    ok = failed = 0
-    for i, ref in enumerate(src.list_documents()):
-        if limit is not None and i >= limit:
-            break
-        try:
-            path = src.download(ref, settings.pdf_dir)
-            ok += 1
-            typer.echo(f"[ok] {path}")
-        except Exception as e:  # noqa: BLE001
-            failed += 1
-            typer.echo(f"[erro] {ref.id}: {e}", err=True)
+    ok, failed = run_download(source, get_settings(), limit, typer.echo)
     typer.echo(f"{ok} ok, {failed} falhas")
     if failed:
         raise typer.Exit(1)
@@ -52,8 +42,51 @@ def metadata(
             f"Fonte desconhecida: {source}. Disponíveis: {', '.join(list_sources())}", err=True
         )
         raise typer.Exit(2)
-    n = run_metadata(source, get_settings(), lambda n: typer.echo(f"{n} registros..."))
+    n, report = run_metadata(source, get_settings(), lambda n: typer.echo(f"{n} registros..."))
     typer.echo(f"{n} registros gravados")
+    _echo_dedupe(report)
+
+
+def _echo_dedupe(report: dict) -> None:
+    typer.echo(
+        f"{report['duplicates']} duplicatas (de {report['kept']} TCCs) ficam fora de buscas e "
+        f"listagens; {len(report['indexed_duplicates'])} saíram do índice local"
+    )
+
+
+@app.command()
+def dedupe() -> None:
+    """Recalcula as duplicatas (mesmo TCC em duas fontes ou duas vezes no acervo)."""
+    from tatool.runner import run_dedupe
+
+    _echo_dedupe(run_dedupe(get_settings()))
+
+
+@app.command("push-index")
+def push_index(
+    url: str = typer.Option(..., "--url", help="Qdrant servidor (ex.: túnel SSH para a VPS)"),
+    full: bool = typer.Option(False, "--full", help="Reenvia tudo, não só o que mudou"),
+) -> None:
+    """Envia o índice local para um Qdrant servidor (incremental)."""
+    from qdrant_client import QdrantClient
+
+    from tatool.metadata.repo import DocumentRepo
+    from tatool.store.push import push_index as push
+
+    settings = get_settings()
+    repo = DocumentRepo(settings.sqlite_path)
+    local = QdrantClient(path=str(settings.qdrant_path))
+    remote = QdrantClient(url=url, timeout=120)
+    try:
+        counts = push(local, remote, settings.qdrant_collection, repo.ingested_versions(),
+                      progress=typer.echo, full=full)
+    finally:
+        local.close()
+        repo.close()
+    typer.echo(
+        f"{counts['documents']} TCCs enviados ({counts['chunks']} trechos), "
+        f"{counts['deleted']} apagados do servidor"
+    )
 
 
 @app.command()

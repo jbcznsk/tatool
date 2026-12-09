@@ -237,6 +237,8 @@ def create_app(
 
     def get_doc(doc_id: str):
         doc = deps.repo.get(doc_id)
+        if doc is not None and doc.get("duplicate_of"):  # duplicata: responde pelo que ficou
+            doc = deps.repo.get(doc["duplicate_of"])
         if doc is None:
             raise HTTPException(404, "Documento não encontrado")
         return doc
@@ -270,7 +272,7 @@ def create_app(
         doc_id: str = PathParam(description="Identificador do TCC"),
         limit: int = Query(5, ge=1, le=20, description="Máximo de TCCs"),
     ):
-        get_doc(doc_id)
+        doc_id = get_doc(doc_id)["doc_id"]
         try:
             hits = deps.service.similar_documents(doc_id, limit=limit)
         except Exception as e:

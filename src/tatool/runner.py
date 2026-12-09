@@ -4,6 +4,7 @@ import threading
 from tatool.config import Settings, get_settings
 from tatool.embeddings import get_embedder
 from tatool.ingest.pipeline import ingest_documents, record_metadata
+from tatool.metadata.dedupe import dedupe
 from tatool.metadata.repo import DocumentRepo
 from tatool.sources.registry import get_source, list_sources
 from tatool.store import get_store
@@ -11,8 +12,12 @@ from tatool.store import get_store
 
 def run_download(source: str, settings: Settings, limit: int | None = None, echo=None) -> tuple[int, int]:
     src = get_source(source)
+    repo = DocumentRepo(settings.sqlite_path)
+    duplicates = repo.duplicate_ids()  # não baixa o mesmo TCC duas vezes
+    repo.close()
     ok = failed = 0
-    for i, ref in enumerate(src.list_documents()):
+    refs = (r for r in src.list_documents() if r.id not in duplicates)
+    for i, ref in enumerate(refs):
         if limit is not None and i >= limit:
             break
         try:
@@ -27,8 +32,9 @@ def run_download(source: str, settings: Settings, limit: int | None = None, echo
     return ok, failed
 
 
-def run_metadata(source: str, settings: Settings, progress=None) -> int:
-    """Grava só os metadados da fonte no SQLite (sem baixar PDFs). Retorna quantos."""
+def run_metadata(source: str, settings: Settings, progress=None) -> tuple[int, dict]:
+    """Grava só os metadados da fonte no SQLite (sem baixar PDFs) e recalcula as duplicatas.
+    Retorna (quantos registros, resumo das duplicatas)."""
     repo = DocumentRepo(settings.sqlite_path)
     n = 0
     try:
@@ -37,9 +43,25 @@ def run_metadata(source: str, settings: Settings, progress=None) -> int:
             n += 1
             if progress and n % 500 == 0:
                 progress(n)
+        return n, run_dedupe(settings, repo)
     finally:
         repo.close()
-    return n
+
+
+def run_dedupe(settings: Settings, repo: DocumentRepo | None = None) -> dict:
+    """Marca as duplicatas e tira do índice local as que já estavam indexadas."""
+    own = repo is None
+    repo = repo or DocumentRepo(settings.sqlite_path)
+    try:
+        report = dedupe(repo)
+        if report["indexed_duplicates"]:
+            store = get_store(settings)
+            for doc_id in report["indexed_duplicates"]:
+                store.delete_document(doc_id)
+        return report
+    finally:
+        if own:
+            repo.close()
 
 
 def run_ingest(settings: Settings, source: str | None = None, force: bool = False,
@@ -47,7 +69,7 @@ def run_ingest(settings: Settings, source: str | None = None, force: bool = Fals
     embedder = embedder or get_embedder(settings)
     store = get_store(settings)
     repo = DocumentRepo(settings.sqlite_path)
-    total = {"ingested": 0, "skipped": 0, "failed": 0, "missing": 0}
+    total = {"ingested": 0, "skipped": 0, "failed": 0, "missing": 0, "duplicate": 0}
     for name in [source] if source else list_sources():
         src = get_source(name)
         counts = ingest_documents(

@@ -1,11 +1,18 @@
 # Deploy na VPS
 
-Arquitetura: a VPS só **serve** as buscas. A ingestão roda no seu computador e o resultado
-(`data/` + `resources/tccs/`) é enviado com `sync-data-linux.sh` ou `sync-data-mac.sh`.
+Arquitetura: a VPS só **serve** as buscas. A ingestão roda no seu computador (Qdrant embutido em
+`data/qdrant`) e o resultado é enviado com `sync-data-linux.sh` ou `sync-data-mac.sh`: o índice
+vai, por túnel SSH, para o **Qdrant servidor** da VPS (só o que mudou); o banco `data/tatool.db` e
+os PDFs vão por rsync.
 
 ```
 Internet ──> Caddy (80/443, HTTPS automático, /srv/caddy) ──rede "web"──> tatool:8000 (/srv/tatool)
+                                                                            │ rede interna
+                                                                            └──> qdrant:6333 (dados em /srv/tatool/qdrant)
 ```
+
+O Qdrant não tem porta aberta: só o app e o túnel SSH do script chegam nele. Os vetores ficam em
+disco (mmap), então o acervo pode crescer sem caber inteiro na RAM.
 
 O Caddy é compartilhado: outros projetos na mesma VPS só precisam entrar na rede `web` e ganhar
 um arquivo em `/srv/caddy/sites/<projeto>.caddy`.
@@ -45,7 +52,10 @@ Host tatool
 
 ## 2. Atualizar
 
-- **Acervo** (novos TCCs): `tatool download ...` → `tatool ingest` → `./deploy/sync-data-linux.sh deploy@IP` (ou `sync-data-mac.sh`).
+- **Acervo** (novos TCCs): `tatool metadata -s FONTE` (marca as duplicatas) → `tatool download -s FONTE` →
+  `tatool ingest` → `./deploy/sync-data-linux.sh deploy@IP` (ou `sync-data-mac.sh`).
+- **Duplicatas** (o mesmo TCC em duas fontes, ou duas vezes no acervo): `tatool dedupe` recalcula. A
+  duplicata fica no banco mas some das buscas e listagens; o link antigo redireciona para a que ficou.
 - **Código**: `ssh deploy@IP /srv/tatool/deploy/update.sh`, ou automático (abaixo). Branch de teste: veja a seção 4.
 
 ## 3. Deploy automático (opcional)
@@ -110,9 +120,11 @@ O Caddy emite o certificado HTTPS sozinho. Libere as portas 80 e 443 no firewall
 ## Problemas comuns
 
 - **Logs**: `docker logs -f tatool` / `docker logs -f caddy`.
-- **"Storage folder ... already accessed"**: dois processos abriram `data/qdrant`. O app usa 1 worker;
-  não rode `tatool` dentro da VPS com o container ligado.
+- **"Storage folder ... already accessed"** (no seu computador): o `tatool serve` local está com
+  `data/qdrant` aberto. Pare-o antes de rodar `ingest` ou o script de envio.
+- **Qdrant da VPS**: `docker logs -f tatool-qdrant`. Para reenviar o índice inteiro, abra o túnel
+  como o script faz e rode `tatool push-index --url http://127.0.0.1:16333 --full`.
 - **Busca vazia**: os dados não foram enviados, ou foram gerados com outro modelo de embedding
   (`TATOOL_EMBED_MODEL` tem que ser o mesmo da ingestão).
-- **Erro ao abrir o índice depois de atualizar dependências**: o formato do Qdrant embutido pode mudar
-  entre versões do `qdrant-client`. Mantenha a versão local e a da imagem próximas, ou reingira.
+- **Versões**: a imagem `qdrant/qdrant` no `docker-compose.yml` acompanha o `qdrant-client` local;
+  atualize as duas juntas.

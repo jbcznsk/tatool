@@ -19,8 +19,10 @@ class ModelMismatchError(RuntimeError):
 
 
 class QdrantStore:
-    def __init__(self, settings, client: QdrantClient | None = None):
+    def __init__(self, settings, client: QdrantClient | None = None, on_disk: bool | None = None):
         self.collection = settings.qdrant_collection
+        # No servidor os vetores ficam em disco (mmap): a RAM não limita o tamanho do acervo.
+        self.on_disk = bool(getattr(settings, "qdrant_url", None)) if on_disk is None else on_disk
         if client is not None:
             self.client = client
         elif settings.qdrant_url:
@@ -34,7 +36,9 @@ class QdrantStore:
         if not self.client.collection_exists(self.collection):
             self.client.create_collection(
                 self.collection,
-                vectors_config=models.VectorParams(size=dim, distance=models.Distance.COSINE),
+                vectors_config=models.VectorParams(
+                    size=dim, distance=models.Distance.COSINE, on_disk=self.on_disk or None
+                ),
             )
             for field in ("year", "source", "doc_id"):
                 schema = (
