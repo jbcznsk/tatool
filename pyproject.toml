@@ -14,6 +14,7 @@ dependencies = [
   "typer",
   "pydantic-settings",
   "python-multipart",
+  "rich",
 ]
 
 [project.optional-dependencies]

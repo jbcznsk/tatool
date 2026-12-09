@@ -1,5 +1,6 @@
 """Operações de alto nível (download/ingest) usadas pela CLI e pela área admin."""
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
 from tatool.config import Settings, get_settings
@@ -11,30 +12,66 @@ from tatool.sources.registry import get_source, list_sources
 from tatool.store import get_store
 
 
-def run_download(source: str, settings: Settings, limit: int | None = None, echo=None) -> tuple[int, int]:
+def plan_download(source: str, settings: Settings, limit: int | None = None):
+    """O que falta baixar de uma fonte: (fonte, refs a baixar, quantos já estão no disco).
+    Fontes do acervo leem a lista do banco (rode `tatool metadata` antes); as demais, da fonte.
+    Pula duplicatas e usa o link direto do PDF quando já conhecido."""
     src = get_source(source)
     repo = DocumentRepo(settings.sqlite_path)
-    duplicates = repo.duplicate_ids()  # não baixa o mesmo TCC duas vezes
-    pdf_links = repo.original_pdf_urls()  # link direto já conhecido: pula a página do item
-    repo.close()
-    ok = failed = 0
-    refs = (
+    try:
+        duplicates = repo.duplicate_ids()  # não baixa o mesmo TCC duas vezes
+        pdf_links = repo.original_pdf_urls()  # link direto já conhecido: pula a página do item
+        rows = repo.source_rows(source) if hasattr(src, "ref_from_row") else []
+    finally:
+        repo.close()
+    refs = [src.ref_from_row(r) for r in rows] if rows else list(src.list_documents())
+    refs = [
         replace(r, original_pdf_url=r.original_pdf_url or pdf_links.get(r.id))
-        for r in src.list_documents()
+        for r in refs
         if r.id not in duplicates
-    )
-    for i, ref in enumerate(refs):
-        if limit is not None and i >= limit:
-            break
+    ]
+    todo = [r for r in refs if not src.local_path(r, settings.pdf_dir).exists()]
+    have = len(refs) - len(todo)
+    return src, todo[:limit] if limit is not None else todo, have
+
+
+def run_download(
+    source: str,
+    settings: Settings,
+    limit: int | None = None,
+    echo=None,
+    workers: int = 1,
+    on_start=None,
+    on_result=None,
+) -> tuple[int, int]:
+    """Baixa o que falta. `on_start(total, ja_baixados)` e `on_result(ref, path, erro)` servem
+    para barra de progresso; `workers` conexões em paralelo (seja gentil com a fonte)."""
+    src, todo, have = plan_download(source, settings, limit)
+    if on_start:
+        on_start(len(todo), have)
+    ok = failed = 0
+
+    def one(ref):
         try:
-            path = src.download(ref, settings.pdf_dir)
-            ok += 1
-            if echo:
-                echo(f"[ok] {path}")
+            return ref, src.download(ref, settings.pdf_dir), None
         except Exception as e:  # noqa: BLE001
-            failed += 1
-            if echo:
-                echo(f"[erro] {ref.id}: {e}")
+            return ref, None, e
+
+    pool = ThreadPoolExecutor(max_workers=max(1, workers))
+    try:
+        for ref, path, err in pool.map(one, todo):
+            if err is None:
+                ok += 1
+                if echo:
+                    echo(f"[ok] {path}")
+            else:
+                failed += 1
+                if echo:
+                    echo(f"[erro] {ref.id}: {err}")
+            if on_result:
+                on_result(ref, path, err)
+    finally:  # Ctrl+C: não começa novos downloads (o arquivo só aparece quando completo)
+        pool.shutdown(wait=True, cancel_futures=True)
     return ok, failed
 
 

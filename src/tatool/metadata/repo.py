@@ -369,6 +369,14 @@ class DocumentRepo:
         )
         return dict(rows.fetchall())
 
+    def source_rows(self, source: str) -> "list[dict]":
+        """Documentos de uma fonte (sem duplicatas), mais recentes primeiro."""
+        rows = self._conn.execute(
+            f"SELECT * FROM documents WHERE source=? AND {_LIVE} ORDER BY year DESC, doc_id",
+            (source,),
+        )
+        return [self._row(r) for r in rows]
+
     def duplicate_ids(self) -> set[str]:
         rows = self._conn.execute(f"SELECT doc_id FROM documents WHERE NOT ({_LIVE})")
         return {r[0] for r in rows}

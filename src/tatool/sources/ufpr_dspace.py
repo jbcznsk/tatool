@@ -229,6 +229,15 @@ class UfprDspaceSource:
             kind=(f.get("type") or [None])[0],
         )
 
+    def ref_from_row(self, row: dict) -> DocRef:
+        """Monta o DocRef a partir do banco (depois de `tatool metadata`), sem recoletar o OAI."""
+        n = row["doc_id"].rsplit("/", 1)[-1]
+        return DocRef(
+            id=row["doc_id"], source=self.name, title=row["title"] or "", year=row["year"],
+            url=ITEM_URL.format(n=n), filename=f"{n}.pdf",
+            original_url=row.get("original_url"), original_pdf_url=row.get("original_pdf_url"),
+        )
+
     def local_path(self, ref: DocRef, dest_dir: Path) -> Path:
         return Path(dest_dir) / self.local_dir / ref.filename
 

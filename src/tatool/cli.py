@@ -15,8 +15,20 @@ def main() -> None:
 def download(
     source: str = typer.Option("ufpr_bcc", "--source", "-s", help="Fonte de documentos"),
     limit: int | None = typer.Option(None, "--limit", "-n", help="Máximo de documentos"),
+    workers: int = typer.Option(3, "--workers", "-w", min=1, max=8,
+                                help="Downloads em paralelo (seja gentil com a fonte)"),
 ) -> None:
-    """Baixa os PDFs de uma fonte (idempotente; pula duplicatas)."""
+    """Baixa os PDFs de uma fonte, com barra de progresso (retoma de onde parou; pula
+    duplicatas). Erros ficam em <data_dir>/download-erros.log."""
+    from rich.progress import (
+        BarColumn,
+        MofNCompleteColumn,
+        Progress,
+        TextColumn,
+        TimeElapsedColumn,
+        TimeRemainingColumn,
+    )
+
     from tatool.runner import run_download
 
     if source not in list_sources():
@@ -24,8 +36,38 @@ def download(
             f"Fonte desconhecida: {source}. Disponíveis: {', '.join(list_sources())}", err=True
         )
         raise typer.Exit(2)
-    ok, failed = run_download(source, get_settings(), limit, typer.echo)
-    typer.echo(f"{ok} ok, {failed} falhas")
+    settings = get_settings()
+    log_path = settings.data_dir / "download-erros.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    state = {"bytes": 0, "failed": 0}
+    progress = Progress(
+        TextColumn("[bold]{task.description}"), BarColumn(), MofNCompleteColumn(),
+        TextColumn("{task.percentage:>5.1f}%"), TextColumn("· {task.fields[info]}"),
+        TimeElapsedColumn(), TextColumn("restam"), TimeRemainingColumn(),
+    )
+    task = None
+
+    def on_start(total: int, have: int) -> None:
+        nonlocal task
+        typer.echo(f"{have} PDFs já baixados; faltam {total}.")
+        task = progress.add_task(source, total=total, info="0 MB · 0 falhas")
+
+    def on_result(ref, path, err) -> None:
+        if err is None:
+            state["bytes"] += path.stat().st_size
+        else:
+            state["failed"] += 1
+            with log_path.open("a", encoding="utf-8") as f:
+                f.write(f"{ref.id}\t{ref.original_pdf_url or ref.url}\t{err}\n")
+        info = f"{state['bytes'] / 1e6:,.0f} MB · {state['failed']} falhas".replace(",", ".")
+        progress.update(task, advance=1, info=info)
+
+    typer.echo("Montando a lista do que falta baixar...")
+    with progress:
+        ok, failed = run_download(
+            source, settings, limit, workers=workers, on_start=on_start, on_result=on_result
+        )
+    typer.echo(f"{ok} baixados, {failed} falhas" + (f" (veja {log_path})" if failed else ""))
     if failed:
         raise typer.Exit(1)
 
