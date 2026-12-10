@@ -19,7 +19,7 @@ ssh "$TARGET" "$COMPOSE up -d qdrant" ||
   { echo "O ambiente $APP_DIR ainda não tem o serviço qdrant: publique a branch nova antes."; exit 1; }
 QIP="$(ssh "$TARGET" "docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' $CONTAINER-qdrant")"
 SOCK="${TMPDIR:-/tmp}/tatool-tunel-$$"
-ssh -M -S "$SOCK" -fN -o ExitOnForwardFailure=yes -L "$LPORT:$QIP:6333" "$TARGET"
+ssh -M -S "$SOCK" -fN -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L "$LPORT:$QIP:6333" "$TARGET"
 trap 'ssh -S "$SOCK" -O exit "$TARGET" 2>/dev/null || true' EXIT
 for _ in $(seq 30); do  # o Qdrant leva alguns segundos para abrir na primeira vez
   curl -fs "http://127.0.0.1:$LPORT/readyz" >/dev/null && break

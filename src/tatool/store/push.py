@@ -5,6 +5,7 @@ do SQLite) e apaga do servidor os que saíram (duplicatas, removidos). O site co
 cada TCC é trocado por inteiro (apaga os trechos antigos e grava os novos).
 """
 
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -14,6 +15,20 @@ from qdrant_client import QdrantClient, models
 from tatool.store.qdrant import _META_ID, QdrantStore
 
 BATCH = 256
+RETRIES = 5
+
+
+def _upsert(remote: QdrantClient, collection: str, batch: list, say: Callable[[str], None]) -> None:
+    """Um lote; se a conexão cair (túnel SSH, rede), tenta de novo com espera crescente."""
+    for attempt in range(RETRIES):
+        try:
+            remote.upsert(collection, points=batch, wait=True)
+            return
+        except Exception as e:  # erros de rede vêm com vários tipos
+            if attempt == RETRIES - 1:
+                raise
+            say(f"falha ao enviar lote ({e}); tentando de novo em {2 ** attempt}s")
+            time.sleep(2 ** attempt)
 
 
 def _remote_doc_ids(client: QdrantClient, collection: str, expected: int) -> set[str]:
@@ -75,7 +90,7 @@ def push_index(
                 if payload.get("doc_id") in to_send:
                     batch.append(models.PointStruct(id=p.id, vector=p.vector, payload=payload))
                 if len(batch) >= BATCH:
-                    remote.upsert(collection, points=batch, wait=True)
+                    _upsert(remote, collection, batch, say)
                     sent += len(batch)
                     batch = []
                     if sent % (BATCH * 40) == 0:
@@ -83,7 +98,7 @@ def push_index(
             if offset is None:
                 break
         if batch:
-            remote.upsert(collection, points=batch, wait=True)
+            _upsert(remote, collection, batch, say)
             sent += len(batch)
 
     remote.set_payload(collection, payload={"pushed_at": started}, points=[_META_ID], wait=True)
