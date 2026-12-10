@@ -5,6 +5,10 @@ import uuid
 from qdrant_client import QdrantClient, models
 
 from tatool.models import Chunk
+from tatool.search.lexical import encode_passage, encode_query
+
+SPARSE = "bm25"  # vetor esparso de termos (parte lexical da busca híbrida)
+RRF_K = 60  # constante do Reciprocal Rank Fusion (valor usual da literatura)
 
 _NS = uuid.UUID("6f1d2a52-5b7e-4c1e-9a53-0d7a1b6c9e11")
 _META_ID = str(uuid.uuid5(_NS, "__tatool_meta__"))
@@ -12,6 +16,32 @@ _META_ID = str(uuid.uuid5(_NS, "__tatool_meta__"))
 
 def point_id(doc_id: str, idx: int) -> str:
     return str(uuid.uuid5(_NS, f"{doc_id}\x00{idx}"))
+
+
+def sparse_for(text: str, title: str | None = None, idx: int = 1) -> models.SparseVector:
+    """Vetor esparso de um trecho. O título entra no primeiro trecho (resumo ou início do texto),
+    uma vez por TCC, para quem busca por palavras do título."""
+    indices, values = encode_passage(f"{title}\n{text}" if idx == 0 and title else text)
+    return models.SparseVector(indices=indices, values=values)
+
+
+def collection_params(dim: int, on_disk: bool) -> dict:
+    return {
+        "vectors_config": models.VectorParams(
+            size=dim, distance=models.Distance.COSINE, on_disk=on_disk or None
+        ),
+        "sparse_vectors_config": {
+            SPARSE: models.SparseVectorParams(
+                modifier=models.Modifier.IDF,
+                index=models.SparseIndexParams(on_disk=on_disk or None),
+            )
+        },
+    }
+
+
+def has_sparse(client: QdrantClient, collection: str) -> bool:
+    sparse = client.get_collection(collection).config.params.sparse_vectors or {}
+    return SPARSE in sparse
 
 
 class ModelMismatchError(RuntimeError):
@@ -31,15 +61,21 @@ class QdrantStore:
             self.client = QdrantClient(path=str(settings.qdrant_path))
         else:
             self.client = QdrantClient(":memory:")
+        self._hybrid: bool | None = None
+
+    @property
+    def hybrid(self) -> bool:
+        """A coleção tem a parte lexical? (coleções antigas só têm o vetor semântico; veja
+        `tatool hybrid-index`)."""
+        if self._hybrid is None:
+            exists = self.client.collection_exists(self.collection)
+            self._hybrid = exists and has_sparse(self.client, self.collection)
+        return self._hybrid
 
     def ensure_collection(self, dim: int, model_name: str) -> None:
         if not self.client.collection_exists(self.collection):
-            self.client.create_collection(
-                self.collection,
-                vectors_config=models.VectorParams(
-                    size=dim, distance=models.Distance.COSINE, on_disk=self.on_disk or None
-                ),
-            )
+            self.client.create_collection(self.collection, **collection_params(dim, self.on_disk))
+            self._hybrid = True
             for field in ("year", "source", "doc_id"):
                 schema = (
                     models.PayloadSchemaType.INTEGER
@@ -82,7 +118,9 @@ class QdrantStore:
         points = [
             models.PointStruct(
                 id=point_id(c.doc_id, c.idx),
-                vector=v,
+                vector={"": v, SPARSE: sparse_for(c.text, meta.get("title"), c.idx)}
+                if self.hybrid
+                else v,
                 payload={
                     "doc_id": c.doc_id,
                     "title": meta.get("title"),
@@ -101,12 +139,15 @@ class QdrantStore:
 
     def search(
         self,
-        vector: list[float],
+        vector: list[float] | None,
         limit: int,
         year: int | None = None,
         source: str | None = None,
         doc_ids: list[str] | None = None,
+        text: str | None = None,
     ) -> list[dict]:
+        """Trechos mais relevantes. Com `vector` e `text`: busca híbrida (semântica + termos,
+        juntadas por RRF). Só `vector`: semântica. Só `text`: por termos."""
         must = []
         if doc_ids is not None:
             must.append(models.FieldCondition(key="doc_id", match=models.MatchAny(any=doc_ids)))
@@ -115,11 +156,35 @@ class QdrantStore:
         if source is not None:
             must.append(models.FieldCondition(key="source", match=models.MatchValue(value=source)))
         must_not = [models.FieldCondition(key="_meta", match=models.MatchValue(value=True))]
+        flt = models.Filter(must=must or None, must_not=must_not)
+
+        sparse = None
+        if text and self.hybrid:
+            indices, values = encode_query(text)
+            if indices:
+                sparse = models.SparseVector(indices=indices, values=values)
+        if vector is None and sparse is None:
+            return []
+        if vector is None or sparse is None:  # um lado só
+            res = self.client.query_points(
+                self.collection,
+                query=vector if sparse is None else sparse,
+                using=None if sparse is None else SPARSE,
+                limit=limit, query_filter=flt, with_payload=True,
+            )
+            return [{**(p.payload or {}), "score": p.score} for p in res.points]
+
+        # Híbrida: cada lado traz seus candidatos e o RRF junta pelas posições (não pelos
+        # scores, que têm escalas diferentes).
+        depth = limit * 2
         res = self.client.query_points(
             self.collection,
-            query=vector,
+            prefetch=[
+                models.Prefetch(query=vector, limit=depth, filter=flt),
+                models.Prefetch(query=sparse, using=SPARSE, limit=depth, filter=flt),
+            ],
+            query=models.RrfQuery(rrf=models.Rrf(k=RRF_K)),
             limit=limit,
-            query_filter=models.Filter(must=must or None, must_not=must_not),
             with_payload=True,
         )
         return [{**(p.payload or {}), "score": p.score} for p in res.points]

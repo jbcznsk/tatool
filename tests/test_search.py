@@ -18,7 +18,7 @@ class MemStore:
     def __init__(self, rows):
         self.rows = rows
 
-    def search(self, vector, limit, year=None, source=None, doc_ids=None):
+    def search(self, vector, limit, year=None, source=None, doc_ids=None, text=None):
         out = []
         for r in self.rows:
             if doc_ids is not None and r["doc_id"] not in doc_ids:

@@ -9,14 +9,18 @@ class VectorStore(Protocol):
     def upsert_chunks(self, chunks: list[Chunk], vectors: list[list[float]], meta: dict) -> None:
         """meta: title, year, source (do documento). Ids determinísticos."""
 
+    hybrid: bool  # tem a parte por termos (vetor esparso)?
+
     def search(
         self,
-        vector: list[float],
+        vector: list[float] | None,
         limit: int,
         year: int | None = None,
         source: str | None = None,
         doc_ids: list[str] | None = None,
+        text: str | None = None,
     ) -> list[dict]:
-        """Retorna payloads + 'score' dos chunks mais próximos (opcionalmente só de doc_ids)."""
+        """Payloads + 'score' dos chunks mais relevantes (opcionalmente só de doc_ids).
+        `vector` e `text`: híbrida; só um deles: semântica ou por termos."""
 
     def delete_document(self, doc_id: str) -> None: ...

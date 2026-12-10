@@ -290,3 +290,12 @@ def test_warm_up_failure_is_logged_not_raised(tmp_path, caplog):
 
     Deps(Settings(pdf_dir=tmp_path), service=Broken()).warm_up()
     assert "aquecimento da busca falhou" in caplog.text
+
+
+def test_search_mode_param(env):
+    c, _, _ = env
+    assert c.get("/api/search", params={"q": "redes", "mode": "palavras"}).status_code == 200
+    assert c.get("/api/search", params={"q": "redes", "mode": "outro"}).status_code == 422
+    assert 'name="mode"' in c.get("/").text
+    # modo desconhecido na página vira o padrão em vez de erro
+    assert "T a" in c.get("/ui/results", params={"q": "redes", "mode": "x"}).text

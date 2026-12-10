@@ -1,5 +1,8 @@
 """Envia o índice local (Qdrant embutido, onde a ingestão roda) para o Qdrant servidor da VPS.
 
+O servidor é sempre híbrido (vetor semântico + vetor de termos); quando o índice local não tem
+o vetor de termos, ele é calculado aqui, do texto de cada trecho.
+
 Incremental: só reenvia os TCCs indexados ou alterados desde o último envio (pelo updated_at
 do SQLite) e apaga do servidor os que saíram (duplicatas, removidos). O site continua no ar:
 cada TCC é trocado por inteiro (apaga os trechos antigos e grava os novos).
@@ -12,7 +15,7 @@ from types import SimpleNamespace
 
 from qdrant_client import QdrantClient, models
 
-from tatool.store.qdrant import _META_ID, QdrantStore
+from tatool.store.qdrant import _META_ID, SPARSE, QdrantStore, has_sparse, sparse_for
 
 BATCH = 256
 RETRIES = 5
@@ -36,6 +39,17 @@ def _remote_doc_ids(client: QdrantClient, collection: str, expected: int) -> set
     return {str(h.value) for h in res.hits}
 
 
+def _vectors(p) -> dict:
+    """Vetores do ponto para o servidor (sempre híbrido). Se o índice local não tem o vetor de
+    termos (índice antigo, sem `tatool hybrid-index`), calcula aqui, do texto do trecho."""
+    if isinstance(p.vector, dict) and SPARSE in p.vector:
+        return p.vector
+    dense = p.vector.get("") if isinstance(p.vector, dict) else p.vector
+    payload = p.payload or {}
+    return {"": dense, SPARSE: sparse_for(payload.get("text") or "", payload.get("title"),
+                                           payload.get("idx", 1))}
+
+
 def push_index(
     local: QdrantClient,
     remote: QdrantClient,
@@ -53,6 +67,10 @@ def push_index(
     if not meta:
         raise RuntimeError(f"Índice local sem a coleção '{collection}'. Rode `tatool ingest`.")
     model_name, dim = meta[0].payload["model_name"], meta[0].payload["dim"]
+    if remote.collection_exists(collection) and not has_sparse(remote, collection):
+        # O Qdrant não acrescenta vetores a uma coleção existente: recria e envia tudo.
+        say("O servidor tem a coleção antiga (sem a busca por termos): recriando e enviando tudo")
+        remote.delete_collection(collection)
     QdrantStore(SimpleNamespace(qdrant_collection=collection), client=remote, on_disk=True
                 ).ensure_collection(dim, model_name)
 
@@ -88,7 +106,7 @@ def push_index(
             for p in points:
                 payload = p.payload or {}
                 if payload.get("doc_id") in to_send:
-                    batch.append(models.PointStruct(id=p.id, vector=p.vector, payload=payload))
+                    batch.append(models.PointStruct(id=p.id, vector=_vectors(p), payload=payload))
                 if len(batch) >= BATCH:
                     _upsert(remote, collection, batch, say)
                     sent += len(batch)

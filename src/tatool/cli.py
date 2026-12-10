@@ -158,6 +158,51 @@ def push_index(
     )
 
 
+@app.command("hybrid-index")
+def hybrid_index() -> None:
+    """Migra o índice local para a busca híbrida: acrescenta a cada trecho o vetor de termos
+    (calculado do texto já indexado; não relê PDFs nem recalcula embeddings). Só serve para a
+    busca local: o envio à VPS já calcula esse vetor. Lento em índices grandes. O índice antigo
+    fica como backup em <qdrant_path>.antigo."""
+    import shutil
+
+    from qdrant_client import QdrantClient
+
+    from tatool.store.migrate import make_hybrid
+    from tatool.store.qdrant import has_sparse
+
+    settings = get_settings()
+    path, collection = settings.qdrant_path, settings.qdrant_collection
+    if path is None or not path.exists():
+        typer.echo(f"Índice local não encontrado ({path}).", err=True)
+        raise typer.Exit(1)
+    old_dir, new_dir = path.with_name(path.name + ".antigo"), path.with_name(path.name + ".nova")
+    if old_dir.exists():
+        typer.echo(f"Já existe {old_dir} (de uma migração anterior): apague-o antes.", err=True)
+        raise typer.Exit(1)
+    src = QdrantClient(path=str(path))
+    if not src.collection_exists(collection) or has_sparse(src, collection):
+        typer.echo("Nada a fazer: a coleção não existe ou já tem a busca híbrida.")
+        src.close()
+        return
+    shutil.rmtree(new_dir, ignore_errors=True)
+    dst = QdrantClient(path=str(new_dir))
+    total = src.count(collection, exact=True).count - 1  # menos o ponto de metadados
+    bar = _Bar(every=50)
+    try:
+        with bar:
+            bar.start("vetores de termos", total, "")
+            done = make_hybrid(src, dst, collection,
+                               on_batch=lambda n: bar.progress.update(bar.task, advance=n))
+    finally:
+        src.close()
+        dst.close()
+    path.rename(old_dir)
+    new_dir.rename(path)
+    typer.echo(f"{done} trechos migrados. Backup do índice antigo: {old_dir} (apague quando "
+               "conferir). Para o servidor, rode o sync: ele recria a coleção lá.")
+
+
 @app.command()
 def ingest(
     source: str | None = typer.Option(None, "--source", "-s", help="Fonte (padrão: todas)"),
@@ -207,8 +252,9 @@ def search(
     limit: int = typer.Option(5, "--limit", "-n"),
     year: int | None = typer.Option(None, "--year"),
     source: str | None = typer.Option(None, "--source", "-s"),
+    mode: str = typer.Option("hibrida", "--mode", "-m", help="hibrida, semantica ou palavras"),
 ) -> None:
-    """Busca semântica no acervo."""
+    """Busca no acervo (híbrida por padrão)."""
     from tatool.embeddings import get_embedder
     from tatool.metadata.repo import DocumentRepo
     from tatool.search.service import SearchService
@@ -216,7 +262,7 @@ def search(
 
     settings = get_settings()
     service = SearchService(get_embedder(settings), get_store(settings), DocumentRepo(settings.sqlite_path))
-    for hit in service.search(query, limit=limit, year=year, source=source):
+    for hit in service.search(query, limit=limit, year=year, source=source, mode=mode):
         typer.echo(f"{hit.score:.3f}  {hit.year}  {hit.title}")
         for sn in hit.snippets[:1]:
             typer.echo(f"        p.{sn.get('page')}: {sn['text'][:160]}...")

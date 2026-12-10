@@ -104,7 +104,7 @@ deploy/           # docker-compose, Caddy, scripts de VPS (Dockerfile na raiz)
 
 ## Fase 4 — Busca
 - [x] 4.1 `search/service.py`: query em linguagem natural → embedding → top-K chunks → **agrupar por documento** (melhor score, trechos de evidência, página). Filtros por ano/fonte.
-- [ ] 4.2 Busca híbrida opcional (BM25/sparse do Qdrant) e reranker (cross-encoder) atrás de flag. **Aceite:** conjunto de ~10 consultas de avaliação em `tests/eval/` (ex.: "TCC que usa redes neurais convolucionais para classificar imagens") com resultado esperado e métrica recall@10 registrada.
+- [~] 4.2 Busca híbrida (feita: vetor esparso BM25 + RRF, modos hibrida/semantica/palavras; falta o conjunto de avaliação e o reranker) — Busca híbrida opcional (BM25/sparse do Qdrant) e reranker (cross-encoder) atrás de flag. **Aceite:** conjunto de ~10 consultas de avaliação em `tests/eval/` (ex.: "TCC que usa redes neurais convolucionais para classificar imagens") com resultado esperado e métrica recall@10 registrada.
 - [x] 4.3 CLI `tatool search "consulta"`.
 
 ## Fase 5 — API

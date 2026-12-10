@@ -26,7 +26,7 @@
   {% for h in hits %}
     <li class="hit">
       <h2><a href="/documento/{{ h.doc_id }}">{{ h.title }}</a></h2>
-      <p class="meta">{% if h.year %}{{ h.year }} · {% endif %}{{ h.course or h.source }} · relevância {{ '%.2f'|format(h.score) }}</p>
+      <p class="meta">{% if h.year %}{{ h.year }} · {% endif %}{{ h.course or h.source }}</p>
       {% if h.authors or h.advisors %}<p class="people">{{ people(h) }}</p>{% endif %}
       {% if h.abstract %}<p class="abstract"><span class="label">Resumo</span> {{ h.abstract|highlight(q) }}</p>{% endif %}
       {% for s in h.snippets %}

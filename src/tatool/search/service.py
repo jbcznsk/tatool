@@ -1,4 +1,8 @@
-"""Busca semântica: embedding da consulta -> chunks -> agrupamento por documento."""
+"""Busca: consulta -> trechos (semântica, por termos ou híbrida) -> agrupamento por documento.
+
+Modos: "hibrida" (padrão) junta a busca semântica (embeddings: acha o assunto mesmo com outras
+palavras) com a busca por termos (BM25: acha nomes, siglas e termos exatos); "semantica" e
+"palavras" usam um lado só."""
 
 from collections.abc import Callable
 from typing import Any
@@ -10,7 +14,8 @@ MAX_SNIPPETS = 2  # trechos do corpo por documento (o resumo vem à parte)
 SNIPPET_CHARS = 320
 ABSTRACT_CHARS = 420
 CANDIDATE_FACTOR = 5
-MAX_FILTER_DOCS = 5000  # teto de documentos de um orientador para filtrar a busca
+MAX_FILTER_DOCS = 5000
+MODES = ("hibrida", "semantica", "palavras")  # teto de documentos de um orientador para filtrar a busca
 
 # Ponto de extensão: recebe (query, hits) e devolve hits reordenados (cross-encoder, híbrido...).
 Reranker = Callable[[str, list[SearchHit]], list[SearchHit]]
@@ -89,21 +94,27 @@ class SearchService:
         year: int | None = None,
         source: str | None = None,
         advisor: str | None = None,
+        mode: str = "hibrida",
     ) -> list[SearchHit]:
         """Busca por assunto; com `advisor`, só entre os TCCs orientados (ou coorientados)
-        por essa pessoa."""
+        por essa pessoa. Num índice sem a parte por termos, todo modo vira "semantica"."""
+        if mode not in MODES:
+            raise ValueError(f"modo desconhecido: {mode} (use {', '.join(MODES)})")
         query = (query or "").strip()
         if not query:
             return []
+        if not getattr(self.store, "hybrid", False):
+            mode = "semantica"
         doc_ids = None
         if advisor and advisor.strip():
             docs = self.repo.find(advisor=advisor, year=year, source=source, limit=MAX_FILTER_DOCS)
             doc_ids = [field(d, "doc_id") for d in docs]
             if not doc_ids:
                 return []
-        vec = self.embedder.embed_query(query)
+        vec = None if mode == "palavras" else self.embedder.embed_query(query)
         payloads = self.store.search(
-            vec, limit=limit * CANDIDATE_FACTOR, year=year, source=source, doc_ids=doc_ids
+            vec, limit=limit * CANDIDATE_FACTOR, year=year, source=source, doc_ids=doc_ids,
+            text=None if mode == "semantica" else query,
         )
         hits = self._group(payloads, limit, query=query)
         if self.reranker:

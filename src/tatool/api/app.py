@@ -188,10 +188,17 @@ def create_app(
         advisor: str | None = Query(
             None, description="Só TCCs orientados ou coorientados por esta pessoa (parte do nome)"
         ),
+        mode: str = Query(
+            "hibrida", pattern="^(hibrida|semantica|palavras)$",
+            description="hibrida (padrão: assunto + termos exatos), semantica (só pelo assunto, "
+            "mesmo com outras palavras) ou palavras (só termos exatos, estilo BM25)",
+        ),
         limit: int = Query(10, ge=1, le=50, description="Máximo de TCCs no resultado"),
     ):
         try:
-            hits = deps.service.search(q, limit=limit, year=year, source=source, advisor=advisor)
+            hits = deps.service.search(
+                q, limit=limit, year=year, source=source, advisor=advisor, mode=mode
+            )
         except Exception as e:
             raise HTTPException(503, f"Busca indisponível: {e}") from e
         results = [SearchHitOut(**vars(h)) for h in hits]

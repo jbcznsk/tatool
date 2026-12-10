@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from markupsafe import escape
 
-from tatool.search.service import field
+from tatool.search.service import MODES, field
 from tatool.search.snippets import excerpt, highlight
 
 LIST_LIMIT = 100  # TCCs mostrados quando só o orientador é informado
@@ -165,15 +165,17 @@ def build_router(deps, require_admin_token: Callable[[str | None], bool]) -> API
         year: str = "",
         source: str = "",
         advisor: str = "",
+        mode: str = "hibrida",
         limit: int = Query(10, ge=1, le=50),
     ):
         advisor = advisor.strip()
+        mode = mode if mode in MODES else "hibrida"
         ctx: dict = {"q": q.strip(), "advisor": advisor, "hits": [], "docs": None, "error": None}
         try:
             if ctx["q"]:
                 ctx["hits"] = deps.service.search(
                     ctx["q"], limit=limit, year=_int_or_none(year), source=source or None,
-                    advisor=advisor or None,
+                    advisor=advisor or None, mode=mode,
                 )
             elif advisor:  # sem assunto: lista os TCCs do orientador
                 ctx["docs"] = deps.repo.find(

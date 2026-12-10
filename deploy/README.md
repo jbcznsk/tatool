@@ -14,6 +14,16 @@ Internet ──> Caddy (80/443, HTTPS automático, /srv/caddy) ──rede "web"�
 O Qdrant não tem porta aberta: só o app e o túnel SSH do script chegam nele. Os vetores ficam em
 disco (mmap), então o acervo pode crescer sem caber inteiro na RAM.
 
+**Busca híbrida.** Cada trecho tem dois vetores: o semântico (embedding, acha o assunto mesmo
+com outras palavras) e um esparso de termos (estilo BM25, acha siglas, nomes e termos exatos). O
+Qdrant junta os dois rankings por RRF. A VPS é sempre híbrida: o envio calcula o vetor de termos
+do texto de cada trecho quando o índice local não o tem, então um índice local antigo não precisa
+de migração. Na primeira vez, o script recria a coleção na VPS e manda tudo; o Qdrant de lá leva
+um tempo montando o índice, e a busca pode dar timeout nesse intervalo (veja Problemas comuns).
+Só para a busca híbrida no `tatool serve` local, migre o índice local com `tatool hybrid-index`
+(rápido em índices pequenos como `data/`; em `data-teste`, com 720 mil trechos, o Qdrant embutido
+leva horas: não vale a pena).
+
 O Caddy é compartilhado: outros projetos na mesma VPS só precisam entrar na rede `web` e ganhar
 um arquivo em `/srv/caddy/sites/<projeto>.caddy`.
 
@@ -126,5 +136,9 @@ O Caddy emite o certificado HTTPS sozinho. Libere as portas 80 e 443 no firewall
   como o script faz e rode `tatool push-index --url http://127.0.0.1:16333 --full`.
 - **Busca vazia**: os dados não foram enviados, ou foram gerados com outro modelo de embedding
   (`TATOOL_EMBED_MODEL` tem que ser o mesmo da ingestão).
+- **Busca dando timeout logo depois de um envio grande**: o Qdrant da VPS ainda está montando o
+  índice (com 720 mil trechos, cerca de 1 h). Acompanhe com
+  `ssh tatool 'docker exec tatool python -c "import json,urllib.request as u; r=json.load(u.urlopen(\"http://qdrant:6333/collections/tatool_chunks\"))[\"result\"]; print(r[\"status\"], r[\"indexed_vectors_count\"])"'`
+  (`green` = pronto). Troque `tatool` por `tatool-teste` no teste.
 - **Versões**: a imagem `qdrant/qdrant` no `docker-compose.yml` acompanha o `qdrant-client` local;
   atualize as duas juntas.
