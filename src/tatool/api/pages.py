@@ -165,11 +165,11 @@ def build_router(deps, require_admin_token: Callable[[str | None], bool]) -> API
         year: str = "",
         source: str = "",
         advisor: str = "",
-        mode: str = "hibrida",
+        mode: str = "semantica",  # a página usa só a semântica (seletor escondido)
         limit: int = Query(10, ge=1, le=50),
     ):
         advisor = advisor.strip()
-        mode = mode if mode in MODES else "hibrida"
+        mode = mode if mode in MODES else "semantica"
         ctx: dict = {"q": q.strip(), "advisor": advisor, "hits": [], "docs": None, "error": None}
         try:
             if ctx["q"]:

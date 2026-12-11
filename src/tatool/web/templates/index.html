@@ -24,12 +24,7 @@
         <select name="source"><option value="">Todas</option>
           {% for s in sources %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
         </select></label>
-      <label>Busca
-        <select name="mode">
-          <option value="hibrida">Híbrida (assunto + palavras)</option>
-          <option value="semantica">Só pelo assunto</option>
-          <option value="palavras">Só palavras exatas</option>
-        </select></label>
+      <input type="hidden" name="mode" value="semantica">
       <button type="submit">Buscar</button>
     </div>
   </form>
