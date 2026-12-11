@@ -22,6 +22,8 @@ class Repo:
         for d in self.docs.values():
             if advisor and not any(advisor.lower() in a.lower() for a in d.get("advisors", [])):
                 continue
+            if author and not any(author.lower() in a.lower() for a in d.get("authors", [])):
+                continue
             if year and d.get("year") != year:
                 continue
             out.append(d)
@@ -299,3 +301,20 @@ def test_search_mode_param(env):
     assert 'name="mode"' in c.get("/").text
     # modo desconhecido na página vira o padrão em vez de erro
     assert "T a" in c.get("/ui/results", params={"q": "redes", "mode": "x"}).text
+
+
+def test_author_filter(env):
+    c, _, _ = env
+    lst = c.get("/ui/results", params={"author": "beto"}).text
+    assert "Doc B sem PDF" in lst and "Doc A" not in lst and "escrito por “beto”" in lst
+    both = c.get("/ui/results", params={"author": "ana", "advisor": "zanata"}).text
+    assert "Doc A" in both and "orientado por “zanata” e escrito por “ana”" in both
+    assert "Nenhum TCC escrito por “zzz”" in c.get("/ui/results", params={"author": "zzz"}).text
+    assert '<option value="Ana Silva">' in c.get("/ui/autores", params={"author": "an"}).text
+    hits = c.get("/api/search", params={"q": "redes", "author": "ana"}).json()["results"]
+    assert hits and hits[0]["authors"] == ["Ana Silva"]
+    assert c.get("/api/search", params={"q": "redes", "author": "beto"}).json()["total"] == 0
+    doc = c.get("/documento/s1/a").text
+    assert "/?author=Ana%20Silva" in doc
+    home = c.get("/", params={"author": "Ana Silva"}).text
+    assert 'name="author"' in home and 'value="Ana Silva"' in home and 'hx-trigger="load"' in home

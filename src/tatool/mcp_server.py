@@ -131,6 +131,7 @@ def build_mcp(deps, public_url: str | None = None) -> MCPServer:
         orientador: str | None = None,
         ano: int | None = None,
         limite: int = 10,
+        autor: str | None = None,
     ) -> dict:
         """Busca TCCs por assunto, no texto inteiro dos trabalhos.
 
@@ -142,9 +143,11 @@ def build_mcp(deps, public_url: str | None = None) -> MCPServer:
             orientador: opcional; restringe aos TCCs orientados ou coorientados por essa pessoa.
             ano: opcional; só TCCs desse ano.
             limite: máximo de TCCs (1 a 20).
+            autor: opcional; restringe aos TCCs escritos por essa pessoa.
         """
         hits = deps.service.search(
-            consulta, limit=max(1, min(limite, MAX_SEARCH)), year=ano, advisor=orientador
+            consulta, limit=max(1, min(limite, MAX_SEARCH)), year=ano, advisor=orientador,
+            author=autor,
         )
         out = []
         for h in hits:

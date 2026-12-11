@@ -131,10 +131,11 @@ def build_router(deps, require_admin_token: Callable[[str | None], bool]) -> API
         ]
 
     @router.get("/", response_class=HTMLResponse)
-    def index(request: Request, advisor: str = ""):
-        advisor = advisor.strip()
-        ctx = {**filters(), "advisor": advisor}
-        ctx["suggestions"] = [] if advisor else suggestions()  # com orientador, a lista carrega já
+    def index(request: Request, advisor: str = "", author: str = ""):
+        advisor, author = advisor.strip(), author.strip()
+        ctx = {**filters(), "advisor": advisor, "author": author}
+        # Com orientador ou autor na URL, a lista deles carrega já (sem sugestões).
+        ctx["suggestions"] = [] if advisor or author else suggestions()
         return templates.TemplateResponse(request, "index.html", ctx)
 
     @router.get("/ui/sugestoes", response_class=HTMLResponse)
@@ -165,21 +166,26 @@ def build_router(deps, require_admin_token: Callable[[str | None], bool]) -> API
         year: str = "",
         source: str = "",
         advisor: str = "",
+        author: str = "",
         mode: str = "semantica",  # a página usa só a semântica (seletor escondido)
         limit: int = Query(10, ge=1, le=50),
     ):
-        advisor = advisor.strip()
+        advisor, author = advisor.strip(), author.strip()
         mode = mode if mode in MODES else "semantica"
-        ctx: dict = {"q": q.strip(), "advisor": advisor, "hits": [], "docs": None, "error": None}
+        ctx: dict = {
+            "q": q.strip(), "advisor": advisor, "author": author,
+            "hits": [], "docs": None, "error": None,
+        }
         try:
             if ctx["q"]:
                 ctx["hits"] = deps.service.search(
                     ctx["q"], limit=limit, year=_int_or_none(year), source=source or None,
-                    advisor=advisor or None, mode=mode,
+                    advisor=advisor or None, author=author or None, mode=mode,
                 )
-            elif advisor:  # sem assunto: lista os TCCs do orientador
+            elif advisor or author:  # sem assunto: lista os TCCs da pessoa
                 ctx["docs"] = deps.repo.find(
-                    advisor=advisor, year=_int_or_none(year), source=source or None,
+                    advisor=advisor or None, author=author or None,
+                    year=_int_or_none(year), source=source or None,
                     limit=LIST_LIMIT,
                 )
                 ctx["list_limit"] = LIST_LIMIT
@@ -187,17 +193,24 @@ def build_router(deps, require_admin_token: Callable[[str | None], bool]) -> API
             ctx["error"] = str(e)
         return templates.TemplateResponse(request, "_results.html", ctx)
 
-    @router.get("/ui/orientadores", response_class=HTMLResponse)
-    def advisor_options(advisor: str = ""):
-        """<option>s para o <datalist> do campo orientador (autocompletar)."""
+    def people_options(role: str, q: str) -> HTMLResponse:
+        """<option>s para o <datalist> de um campo de pessoa (autocompletar)."""
         try:
-            people = deps.repo.list_people("advisor", q=advisor, limit=12) if advisor.strip() else []
+            people = deps.repo.list_people(role, q=q, limit=12) if q.strip() else []
         except Exception:  # noqa: BLE001
             people = []
         opts = "".join(
             f'<option value="{escape(p["name"])}">{p["documents"]} TCCs</option>' for p in people
         )
         return HTMLResponse(opts)
+
+    @router.get("/ui/orientadores", response_class=HTMLResponse)
+    def advisor_options(advisor: str = ""):
+        return people_options("advisor", advisor)
+
+    @router.get("/ui/autores", response_class=HTMLResponse)
+    def author_options(author: str = ""):
+        return people_options("author", author)
 
     @router.get("/documento/{doc_id:path}", response_class=HTMLResponse)
     def document(request: Request, doc_id: str):

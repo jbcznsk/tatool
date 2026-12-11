@@ -16,6 +16,12 @@
                hx-get="/ui/orientadores" hx-trigger="input changed delay:250ms"
                hx-target="#advisors" hx-swap="innerHTML">
         <datalist id="advisors"></datalist></label>
+      <label>Autor(a)
+        <input name="author" type="search" list="authors" autocomplete="off" value="{{ author }}"
+               placeholder="Nome, ex.: Ana Silva"
+               hx-get="/ui/autores" hx-trigger="input changed delay:250ms"
+               hx-target="#authors" hx-swap="innerHTML">
+        <datalist id="authors"></datalist></label>
       <label>Ano
         <select name="year"><option value="">Todos</option>
           {% for y in years %}<option value="{{ y }}">{{ y }}</option>{% endfor %}
@@ -28,10 +34,10 @@
       <button type="submit">Buscar</button>
     </div>
   </form>
-  <p class="hint">Preencha só o orientador para ver todos os TCCs orientados por ele(a).</p>
+  <p class="hint">Preencha só o orientador ou só o autor para ver todos os TCCs da pessoa.</p>
   <p id="loading" class="htmx-indicator" role="status">Buscando…</p>
 </section>
-<section id="results" aria-live="polite"{% if advisor %} hx-get="/ui/results?advisor={{ advisor|urlencode }}" hx-trigger="load"{% endif %}>
+<section id="results" aria-live="polite"{% if advisor or author %} hx-get="/ui/results?advisor={{ advisor|urlencode }}&author={{ author|urlencode }}" hx-trigger="load"{% endif %}>
   {% include "_suggestions.html" %}
 </section>
 {% endblock %}

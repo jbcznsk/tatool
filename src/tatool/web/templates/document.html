@@ -11,7 +11,7 @@
   {% if doc.original_url %}<p class="original"><a href="{{ doc.original_url }}" target="_blank" rel="noopener">Link para a página original ↗</a></p>{% endif %}
   {% if doc.authors or doc.advisors or doc.coadvisors %}
   <dl class="people-list">
-    {% if doc.authors %}<dt>Autoria</dt><dd>{{ doc.authors|join(", ") }}</dd>{% endif %}
+    {% if doc.authors %}<dt>Autoria</dt><dd>{% for a in doc.authors %}<a href="/?author={{ a|urlencode }}">{{ a }}</a>{{ ", " if not loop.last }}{% endfor %}</dd>{% endif %}
     {% if doc.advisors %}<dt>Orientação</dt><dd>{% for a in doc.advisors %}<a href="/?advisor={{ a|urlencode }}">{{ a }}</a>{{ ", " if not loop.last }}{% endfor %}</dd>{% endif %}
     {% if doc.coadvisors %}<dt>Coorientação</dt><dd>{{ doc.coadvisors|join(", ") }}</dd>{% endif %}
   </dl>

@@ -1,11 +1,16 @@
 {% from "_people.html" import people %}
+{% macro quem(n=2) -%}
+{%- if advisor %}orientado{{ 's' if n != 1 }} por “{{ advisor }}”{% endif -%}
+{%- if advisor and author %} e {% endif -%}
+{%- if author %}escrito{{ 's' if n != 1 }} por “{{ author }}”{% endif -%}
+{%- endmacro %}
 {% if error %}
   <p class="msg error" role="alert">Não foi possível buscar agora: {{ error }}</p>
 {% elif docs is not none %}
   {% if not docs %}
-    <p class="msg">Nenhum TCC orientado por “{{ advisor }}” com esses filtros. Confira o nome (as sugestões aparecem ao digitar).</p>
+    <p class="msg">Nenhum TCC {{ quem(1) }} com esses filtros. Confira o nome (as sugestões aparecem ao digitar).</p>
   {% else %}
-    <p class="count">{{ docs|length }}{% if docs|length >= list_limit %}+{% endif %} TCC{{ 's' if docs|length != 1 }} orientado{{ 's' if docs|length != 1 }} por “{{ advisor }}”{% if docs|length >= list_limit %} (mostrando os {{ list_limit }} mais recentes){% endif %}</p>
+    <p class="count">{{ docs|length }}{% if docs|length >= list_limit %}+{% endif %} TCC{{ 's' if docs|length != 1 }} {{ quem(docs|length) }}{% if docs|length >= list_limit %} (mostrando os {{ list_limit }} mais recentes){% endif %}</p>
     <ol class="hits">
     {% for d in docs %}
       <li class="hit">
@@ -17,11 +22,11 @@
     </ol>
   {% endif %}
 {% elif not q %}
-  <p class="msg">Digite um assunto, um orientador, ou os dois.</p>
+  <p class="msg">Digite um assunto, um orientador, um autor, ou combine-os.</p>
 {% elif not hits %}
-  <p class="msg">Nenhum resultado para “{{ q }}”{% if advisor %} entre os TCCs orientados por “{{ advisor }}”{% endif %}. Tente outros termos ou remova filtros.</p>
+  <p class="msg">Nenhum resultado para “{{ q }}”{% if advisor or author %} entre os TCCs {{ quem() }}{% endif %}. Tente outros termos ou remova filtros.</p>
 {% else %}
-  <p class="count">{{ hits|length }} documento{{ 's' if hits|length != 1 }} para “{{ q }}”{% if advisor %}, orientados por “{{ advisor }}”{% endif %}</p>
+  <p class="count">{{ hits|length }} documento{{ 's' if hits|length != 1 }} para “{{ q }}”{% if advisor or author %}, {{ quem() }}{% endif %}</p>
   <ol class="hits">
   {% for h in hits %}
     <li class="hit">

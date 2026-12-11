@@ -95,9 +95,11 @@ class SearchService:
         source: str | None = None,
         advisor: str | None = None,
         mode: str = "hibrida",
+        author: str | None = None,
     ) -> list[SearchHit]:
         """Busca por assunto; com `advisor`, só entre os TCCs orientados (ou coorientados)
-        por essa pessoa. Num índice sem a parte por termos, todo modo vira "semantica"."""
+        por essa pessoa; com `author`, só entre os escritos por ela. Num índice sem a parte por
+        termos, todo modo vira "semantica"."""
         if mode not in MODES:
             raise ValueError(f"modo desconhecido: {mode} (use {', '.join(MODES)})")
         query = (query or "").strip()
@@ -106,8 +108,12 @@ class SearchService:
         if not getattr(self.store, "hybrid", False):
             mode = "semantica"
         doc_ids = None
-        if advisor and advisor.strip():
-            docs = self.repo.find(advisor=advisor, year=year, source=source, limit=MAX_FILTER_DOCS)
+        advisor = (advisor or "").strip() or None
+        author = (author or "").strip() or None
+        if advisor or author:
+            docs = self.repo.find(
+                advisor=advisor, author=author, year=year, source=source, limit=MAX_FILTER_DOCS
+            )
             doc_ids = [field(d, "doc_id") for d in docs]
             if not doc_ids:
                 return []
