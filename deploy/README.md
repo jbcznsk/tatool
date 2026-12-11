@@ -127,6 +127,17 @@ cd /srv/caddy && docker compose exec caddy caddy reload --config /etc/caddy/Cadd
 ```
 O Caddy emite o certificado HTTPS sozinho. Libere as portas 80 e 443 no firewall do painel da HostGator, se houver.
 
+## Servidor MCP (assistentes)
+
+O app serve um servidor MCP em `/mcp` (Streamable HTTP, só leitura, sem login). Com ele, quem usa
+Gemini, Claude, ChatGPT ou um agente de terminal consulta o acervo com o próprio plano; o servidor
+não chama nenhum LLM. Para as respostas trazerem o link de cada TCC, defina no `.env` da raiz:
+```
+TATOOL_PUBLIC_URL=https://seu-dominio
+```
+Teste com `npx @modelcontextprotocol/inspector` apontando para `https://seu-dominio/mcp`. Como
+conectar em cada assistente e a skill opcional: [`skills/tatool/`](../skills/tatool/).
+
 ## Problemas comuns
 
 - **Logs**: `docker logs -f tatool` / `docker logs -f caddy`.

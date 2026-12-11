@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     chunk_tokens: int = 400
     chunk_overlap: int = 50
     admin_token: str | None = None
+    # Endereço público do site (ex.: https://tatool.exemplo.br): vira o link de cada TCC nas
+    # respostas do servidor MCP. Sem ele, as respostas vêm sem link.
+    public_url: str | None = None
 
 
 def get_settings() -> Settings:

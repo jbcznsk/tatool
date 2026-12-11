@@ -8,6 +8,7 @@ Admin: as rotas /api/admin/* exigem `Authorization: Bearer <TATOOL_ADMIN_TOKEN>`
 Se `admin_token` não estiver definido, TODAS as rotas admin ficam desabilitadas (403).
 """
 
+import contextlib
 import logging
 import secrets
 import threading
@@ -149,13 +150,26 @@ def create_app(
     repo=None,
     admin_runner: AdminRunner | None = None,
 ) -> FastAPI:
+    from tatool.mcp_server import build_mcp, mcp_routes
+
     settings = settings or get_settings()
     deps = Deps(settings, service, repo, admin_runner)
+    mcp = build_mcp(deps, settings.public_url)
+    routes = mcp_routes(mcp)  # cria o gerenciador de sessões, que o lifespan põe para rodar
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_app):
+        async with mcp.session_manager.run():
+            yield
+
     app = FastAPI(
         title="TATool",
-        description="Busca semântica em TCCs. Documentação: /api (página) e /docs (interativa).",
+        description="Busca semântica em TCCs. Documentação: /api (página) e /docs (interativa). "
+        "Servidor MCP para assistentes em /mcp.",
         version="0.1",
+        lifespan=lifespan,
     )
+    app.router.routes.extend(routes)
     app.state.deps = deps
 
     def require_admin(authorization: str | None = Header(default=None)) -> None:
